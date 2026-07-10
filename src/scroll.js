@@ -27,6 +27,7 @@
         progress: true
       })
       .onStepEnter(handleStepEnter)
+      .onStepProgress(handleStepProgress)
       .onStepExit(handleStepExit);
 
     window.addEventListener('scroll', updateProgressBar);
@@ -70,6 +71,20 @@
     if (step === 'explorer') {
       activateExplorer();
     }
+  }
+
+  function handleStepProgress({ element }) {
+    // The intro step maps its own scroll geometry to genesis simulated time.
+    // Deriving progress from the element rect (rather than Scrollama's
+    // offset-relative progress) makes the growth start at 0 when the step top
+    // sits at the viewport top and reach 1 as its bottom leaves, independent of
+    // the 0.5 trigger offset used for step activation.
+    if (element.dataset.step !== 'intro' || !window.IDEParticles) return;
+
+    const rect = element.getBoundingClientRect();
+    const runway = rect.height - window.innerHeight;
+    const progress = runway > 0 ? -rect.top / runway : 1;
+    window.IDEParticles.setGenesisProgress(progress);
   }
 
   function handleStepExit({ element, direction }) {

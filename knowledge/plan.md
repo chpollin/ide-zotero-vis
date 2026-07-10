@@ -139,7 +139,7 @@ Detail panel as a real dialog (Escape, focus trap, focus return), a non-canvas d
 |---|---|---|
 | M0 — Static data pipeline | completed | commit `19ab89b`; 441 items, 65.5% with coordinates, 1671 co-authorship links |
 | M1 — Editopia tokens and typography | completed | commit `f027138`; Inter plus JetBrains Mono, monochrome chrome, contrast-tuned pillar palette synced across style.css and PILLAR_COLORS |
-| M2 — Genesis growth | pending | |
+| M2 — Genesis growth | completed | scroll geometry drives simulated time 2008 to 2024; items reveal chronologically; co-authorship hairlines (shared creators >= 2) grow with visible endpoints; ghost year label; reduced-motion shows the end state |
 | M3 — Data-faithful timeline | pending | |
 | M4 — Network data check | pending | |
 | M5 — Network rebuild | pending | |

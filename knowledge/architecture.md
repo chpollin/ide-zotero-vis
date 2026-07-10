@@ -90,6 +90,10 @@ The side-by-side layout (25% text panel, 75% sticky canvas; ADR-004 in [specific
 
 The scrollytelling network layout precomputes a bipartite force simulation (item nodes and creator nodes, excluding the institutional "IDE" author) once via `precomputeNetworkLayout()`, running a fixed number of simulation ticks ahead of time rather than ticking live during scroll. Positions are cached and rescaled to canvas size per render. The Explorer runs an independent, item-to-item network (linked by shared creators) with its own simulation parameters.
 
+## Genesis growth
+
+The intro step renders a scroll-driven chronological growth. `particles.js` precomputes, once at init, each particle's normalized appearance threshold from its date across the data's date extent, and an item-to-item co-authorship edge list reduced to pairs sharing at least two creators. `scroll.js` registers `onStepProgress` and, for the intro step, converts the step element's own scroll geometry into a 0 to 1 value passed to `IDEParticles.setGenesisProgress`; this gates each particle's target opacity and radius so items grow in as simulated time reaches their date. The render loop draws the co-authorship edges via the shared `drawNetworkLines` helper, which already skips edges with an invisible endpoint. A ghost year label is maintained directly on the SVG annotation layer. `prefers-reduced-motion` short-circuits the reveal to the full end state.
+
 ## Security
 
 No backend, no server-side attack surface; the application is a static site. The client holds no API key. A Zotero API key was previously hardcoded in `src/data.js` and `scripts/geocode.py`; both have been removed from the working tree, but the key remains present in the git history and still requires rotation by the operator (see [specification](specification.md)). Do not add a new hardcoded key anywhere in the codebase; `scripts/build.py` reads its key from the `ZOTERO_API_KEY` environment variable only.

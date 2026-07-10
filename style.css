@@ -370,6 +370,13 @@ html[lang="en"] .lang-de {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+.genesis-year {
+  fill: rgba(0,0,0,0.14);
+  font-family: var(--font-mono);
+  font-size: 2.6rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
 
 #tooltip {
   position: fixed;
@@ -939,6 +946,16 @@ html[lang="en"] .lang-de {
 }
 
 /* ---------- Responsive ---------- */
+/* Give the intro step a scroll runway so the genesis growth has room to
+   unfold; content pins near the top while the sticky canvas grows below. */
+@media (min-width: 769px) {
+  .step[data-step="intro"] {
+    min-height: 200vh;
+    align-items: flex-start;
+    padding-top: 25vh;
+  }
+}
+
 @media (max-width: 1199px) {
   #detail-panel { width: 320px; }
 }

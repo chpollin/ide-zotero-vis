@@ -29,13 +29,13 @@ const LAYOUT_MAP = {
 };
 ```
 
-There is no dedicated `genesis` layout function in `layouts.js`. The `intro` step calls `IDELayouts.timeline()` with a slower particle stagger (`GENESIS_PARTICLE_STAGGER = 25ms` vs. the normal `PARTICLE_STAGGER = 12ms`) rather than growing the network over time. Turning genesis into a true chronological growth animation with co-authorship lines is decided but not implemented, see [specification](specification.md).
+There is no dedicated `genesis` layout function in `layouts.js`. The `intro` step reuses `IDELayouts.timeline()` for its positions, then reveals items chronologically as scroll progress on the intro step drives simulated time across the data's date extent (M2 in [plan](plan.md)). `src/scroll.js` derives the intro step's own scroll geometry into a 0 to 1 progress value and hands it to `IDEParticles.setGenesisProgress`; each item becomes visible once simulated time reaches its date, its opacity and radius growing in through the shared lerp pass. Co-authorship hairlines connect items that share creators and are drawn by `IDECanvasUtils.drawNetworkLines`, which skips any edge with an invisible endpoint so a line never reaches into empty space. Under `prefers-reduced-motion: reduce` the reveal is skipped and the full end state renders at once.
 
 ## Steps
 
 | # | data-step | Layout | Description |
 |---|---|---|---|
-| 1 | `intro` | genesis (= timeline) | Slow progressive reveal of pillar swim-lanes plus a year axis. No network lines drawn. |
+| 1 | `intro` | genesis (= timeline positions) | Chronological growth. Items appear as scroll progress advances simulated time from 2008, co-authorship hairlines grow with them, a ghost year label tracks simulated time. |
 | 2 | `timeline` | timeline | Pillar swim-lanes (Schools, RIDE, SIDE) via `d3.scaleBand`; items binned per year within a lane in a 4-row grid. Secondary items (Events, Varia) shown dimmed at the bottom. Undated items form a small spiral, bottom right. |
 | 3 | `pillars` | clusters | Five compact spiral clusters at fixed positions, one per pillar, each annotated with an item count and pillar label. No time axis. |
 | 4 | `network` | network | Bipartite force-directed graph (items and creators). The eight core researchers (`CORE_RESEARCHERS` in [data](data.md)) are shown at full opacity, the rest dimmed. Creator centroid labels via the SVG annotation layer. |
@@ -62,7 +62,8 @@ Filter buttons (`.sf-btn` in `#scrolly-filter`, positioned top-right of the stic
 
 | Layout | Annotations |
 |---|---|
-| timeline / genesis | X-axis (biennial ticks), coloured pillar labels, vertical gridlines, "no date" label |
+| timeline | X-axis (biennial ticks), coloured pillar labels, vertical gridlines, "no date" label |
+| genesis | Same as timeline, plus a large faint mono year label tracking simulated time and co-authorship hairlines between visible items |
 | clusters | Large item count plus pillar name per cluster |
 | network | Surname labels at the centroid of each core researcher's items |
 | map | City labels for places with two or more items, "no place" label |

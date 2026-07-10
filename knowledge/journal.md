@@ -67,6 +67,14 @@ Course. `style.css`, the font loading, and the pillar palette move to the Editop
 
 Outcome. No serif loads, CSS tokens and `PILLAR_COLORS` are identical, all pillar colours clear the documented contrast threshold (`f027138`).
 
+### 2026-07-10 Genesis growth (M2)
+
+Goal. Make the intro step deliver its promise of a network growing over time with co-authorship lines.
+
+Course. Scroll geometry on the intro step drives simulated time across the date extent, revealing items chronologically and drawing co-authorship hairlines between visible endpoints; the step text was corrected to match.
+
+Outcome. The intro grows from 2008 to 2024 with a ghost year label; reduced motion renders the end state; verified against the running site with Playwright at several scroll positions, console clean.
+
 ## Design inspiration (archived)
 
 Reference material behind the original visual concept, preserved because it no longer changes. The central principle is one dataset, many perspectives through particle transitions, with shape encoding the publication type throughout. The Pudding informed the particle-rearrangement pattern and the no-build stack (ADR-001), NYT Graphics the geographic particle flight and scroll-synchronous reveal, Reuters Graphics an illustration hybrid that was not adopted, VOSviewer the co-authorship network idea, and Paper Machines a topic-clustering angle dropped for lack of systematic tagging.

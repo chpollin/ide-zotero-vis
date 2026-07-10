@@ -36,6 +36,6 @@ Navigation hub for the knowledge base of the IDE Zotero Data Story, a scrollytel
 ## Glossary
 
 - **Pillar**: the grouping of Zotero collections into five buckets (Schools, RIDE, SIDE, Events, Varia), each with a colour and a bilingual label; see [data](data.md).
-- **Genesis**: the intro scroll step; currently the timeline layout with a slower reveal, chronological growth is planned (M2 in [plan](plan.md)).
+- **Genesis**: the intro scroll step; a chronological growth on the timeline positions where scroll progress drives simulated time, items appear by date, and co-authorship hairlines grow with them (M2 in [plan](plan.md)).
 - **Explorer**: the interactive post-story mode with its own canvas, layout switcher, filters, and detail panel.
 - **Scrollytelling**: sticky visualization plus scroll-triggered narrative steps (Scrollama), distinct from the Explorer's free interaction.

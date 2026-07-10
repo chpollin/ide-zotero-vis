@@ -19,6 +19,10 @@
   let overlayElements = [];
   let tooltipEl = null;
   let mapProjection = null;
+  let genesisEdges = null;
+  let genesisProgress = 0;
+  let dateExtent = null;
+  let reducedMotion = false;
 
   // ─── Constants ────────────────────────────────────────
   const PARTICLE_STAGGER = 12;
@@ -30,7 +34,13 @@
     ticks: 200,
     collisionRadius: 8
   };
-  const GENESIS_PARTICLE_STAGGER = 25;
+  // Genesis growth: item-item co-authorship edges kept only where two items
+  // share at least this many creators. Weight 1 alone yields ~15k edges (a
+  // hairball dominated by single common authors); weight >= 2 keeps ~4.3k
+  // genuine collaborative pairs. Lines stay very faint so the fabric reads as
+  // texture under the growing points.
+  const GENESIS_EDGE_MIN_WEIGHT = 2;
+  const GENESIS_LINE_OPACITY = 0.07;
 
   // ─── Initialization ──────────────────────────────────
   function init(canvasEl, items) {
@@ -38,6 +48,7 @@
     ctx = canvas.getContext('2d');
     dpr = window.devicePixelRatio || 1;
     tooltipEl = document.getElementById('tooltip');
+    reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     resize();
 
@@ -64,6 +75,7 @@
 
     networkData = window.IDEData.buildCoAuthorshipLinks(items);
     precomputeNetworkLayout();
+    precomputeGenesis();
 
     // Preload map topology in background
     window.IDECanvasUtils.loadMapTopology();
@@ -112,6 +124,13 @@
 
     if (currentLayout === 'network' && networkPositions) {
       drawNetworkLines();
+    }
+
+    if (currentLayout === 'genesis' && genesisEdges) {
+      window.IDECanvasUtils.drawNetworkLines(ctx, genesisEdges, particleMap, {
+        opacity: GENESIS_LINE_OPACITY,
+        lineWidth: 0.5
+      });
     }
 
     window.IDECanvasUtils.lerpParticles(particles, now, { threshold: 0.5 });
@@ -196,7 +215,9 @@
     currentLayout = layoutName;
     resetPillarFilter();
 
-    const stagger = layoutName === 'genesis' ? GENESIS_PARTICLE_STAGGER : PARTICLE_STAGGER;
+    // Genesis reveals by simulated time (scroll progress), not by a fixed
+    // per-particle stagger, so it clears the stagger delays entirely.
+    const stagger = layoutName === 'genesis' ? 0 : PARTICLE_STAGGER;
     particles.forEach((p, i) => {
       p.delay = instant ? 0 : i * stagger;
       p.startTime = 0;
@@ -209,8 +230,15 @@
       layoutResult = window.IDELayouts.network(particles, width, height, { networkPositions });
       applyNetworkHighlighting();
     } else if (layoutName === 'genesis') {
-      // Genesis reuses the timeline layout with slower progressive reveal
+      // Genesis keeps the timeline positions; growth is expressed by revealing
+      // items chronologically as scroll progress drives simulated time, with
+      // co-authorship lines appearing once both endpoints are visible.
       layoutResult = window.IDELayouts.timeline(particles, width, height);
+      particles.forEach(function (p) {
+        p.genesisTargetOpacity = p.targetOpacity;
+        p.genesisBaseRadius = p.baseRadius;
+      });
+      applyGenesisReveal();
     } else {
       const fn = window.IDELayouts[layoutName];
       if (fn) layoutResult = fn(particles, width, height);
@@ -226,6 +254,95 @@
 
     clearOverlays();
     drawAnnotations(layoutName, layoutResult);
+
+    if (layoutName === 'genesis') updateGenesisYearLabel();
+  }
+
+  // ─── Genesis Growth ───────────────────────────────
+  // Scroll progress on the intro step drives simulated time across the data's
+  // date extent. A particle is visible once simulated time reaches its date;
+  // opacity and radius grow in through the shared lerp pass. Co-authorship
+  // lines are drawn by the shared helper, which skips any edge with an
+  // invisible endpoint, so a line never reaches into empty space.
+
+  function precomputeGenesis() {
+    const dated = particles.filter(function (p) { return p.data.date; });
+    if (dated.length > 0) {
+      dateExtent = d3.extent(dated, function (p) { return p.data.date.getTime(); });
+    }
+    const span = dateExtent ? (dateExtent[1] - dateExtent[0]) : 0;
+    particles.forEach(function (p) {
+      if (p.data.date && span > 0) {
+        p.appearAt = (p.data.date.getTime() - dateExtent[0]) / span;
+      } else {
+        p.appearAt = 1;
+      }
+    });
+    genesisEdges = buildGenesisEdges();
+  }
+
+  function buildGenesisEdges() {
+    const byCreator = {};
+    particles.forEach(function (p) {
+      p.data.creators.forEach(function (name) {
+        if (name === 'IDE') return;
+        (byCreator[name] = byCreator[name] || []).push(p.id);
+      });
+    });
+
+    const weights = {};
+    Object.keys(byCreator).forEach(function (name) {
+      const ids = byCreator[name];
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          const key = ids[i] < ids[j] ? ids[i] + '|' + ids[j] : ids[j] + '|' + ids[i];
+          weights[key] = (weights[key] || 0) + 1;
+        }
+      }
+    });
+
+    const edges = [];
+    Object.keys(weights).forEach(function (key) {
+      if (weights[key] < GENESIS_EDGE_MIN_WEIGHT) return;
+      const parts = key.split('|');
+      edges.push({ source: parts[0], target: parts[1] });
+    });
+    return edges;
+  }
+
+  function applyGenesisReveal() {
+    particles.forEach(function (p) {
+      const visible = reducedMotion || genesisProgress >= p.appearAt;
+      if (visible) {
+        p.targetOpacity = p.genesisTargetOpacity;
+        p.baseRadius = p.genesisBaseRadius;
+      } else {
+        p.targetOpacity = 0;
+        p.baseRadius = 0;
+      }
+    });
+  }
+
+  function setGenesisProgress(progress) {
+    if (currentLayout !== 'genesis') return;
+    genesisProgress = Math.max(0, Math.min(1, progress));
+    if (!reducedMotion) applyGenesisReveal();
+    updateGenesisYearLabel();
+  }
+
+  function updateGenesisYearLabel() {
+    if (!dateExtent) return;
+    const svg = d3.select('#annotation-layer');
+    let el = svg.select('.genesis-year');
+    if (el.empty()) {
+      el = svg.append('text')
+        .attr('class', 'genesis-year')
+        .attr('text-anchor', 'start');
+    }
+    el.attr('x', width * 0.08).attr('y', height * 0.13);
+    const pr = reducedMotion ? 1 : genesisProgress;
+    const ms = dateExtent[0] + pr * (dateExtent[1] - dateExtent[0]);
+    el.text(new Date(ms).getFullYear());
   }
 
   // ─── Annotation Rendering ─────────────────────────
@@ -520,9 +637,19 @@
 
   function applyPillarFilter() {
     particles.forEach(function (p) {
+      // In genesis, items not yet reached by simulated time stay hidden
+      // regardless of the pillar filter.
+      if (currentLayout === 'genesis' && !reducedMotion && genesisProgress < p.appearAt) {
+        p.targetOpacity = 0;
+        p.baseRadius = 0;
+        return;
+      }
       if (activePillarFilter === 'all' || p.data.pillar === activePillarFilter) {
         // Don't override network highlighting
-        if (currentLayout !== 'network') {
+        if (currentLayout === 'genesis') {
+          p.targetOpacity = p.genesisTargetOpacity;
+          p.baseRadius = p.genesisBaseRadius;
+        } else if (currentLayout !== 'network') {
           p.targetOpacity = 1;
           p.baseRadius = p.data.radius;
         }
@@ -541,6 +668,6 @@
   }
 
   // ─── Public API ───────────────────────────────────
-  window.IDEParticles = { init, applyLayout };
+  window.IDEParticles = { init, applyLayout, setGenesisProgress };
 
 })();
