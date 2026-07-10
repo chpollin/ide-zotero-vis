@@ -99,6 +99,16 @@ Rationale. Coherence ("these are the same data points") paired with a narrative 
 
 Effect. Particle identity (id, shape, colour) persists across every layout transition; only target position, radius, and opacity change.
 
+### ADR-006 Editopia design language
+
+Context. The story carried a "light editorial" design (Merriweather serif plus Inter, warm muted accents). The operator decided the project should adopt the design of the Editopia 2026 conference site (https://editopia2026.i-d-e.de/, repo `i-d-e/editopia2026`), the IDE's current public visual identity.
+
+Decision. Adopt the Editopia design language for all UI chrome: strictly monochrome surfaces (ink black, paper white, off-white `#F4F4F4`, greys), Inter for text and headings (weight 500 headings, negative letter-spacing), JetBrains Mono uppercase for labels, metadata, navigation, and numbers, hairline black borders and 8/12px radii instead of shadows, hover as inversion. Merriweather is removed entirely.
+
+Rationale. Visual consistency with the IDE's public presence; the archival, data-centred character of the mono-label language suits a bibliography story better than the literary serif tone.
+
+Effect. Four deliberate deviations keep the visualization readable and are binding for the implementation: data marks keep their categorical pillar colours (colour is an encoding channel, only the chrome goes monochrome); the canvas stage stays light (off-white), with black inversion reserved for small UI; axes and gridlines keep fine grey hairlines instead of solid black frames; radii apply to panels, buttons, and tooltips while data marks and dense toolbars stay crisp. Token values, the pillar palette, and contrast figures are specified in [design](design.md); implementation is milestone M1 in [plan](plan.md).
+
 ## Static data pipeline (implemented 2026-07-10)
 
 Context. Until this change, `src/data.js` fetched the Zotero group library live on every visit, with a hardcoded API key (`API_KEY` constant) as the only means of reading the private group; `scripts/geocode.py` held the same key for its offline geocoding run. The group is private and returns HTTP 403 without a key (verified). The underlying dataset is frozen (last change 2024-05), so a live fetch bought no freshness. The live fetch also cost load time on every visit and made the project unforkable without first obtaining a working key.

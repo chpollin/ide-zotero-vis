@@ -10,7 +10,7 @@ status: complete
 created: 2026-07-10
 updated: 2026-07-10
 language: en
-related: [data, specification, architecture, design, narrative, journal]
+related: [data, specification, architecture, design, narrative, journal, plan]
 ---
 
 This knowledge base documents the development of the IDE Zotero Data Story, a scrollytelling visualization of the Institute for Digital Scholarly Editing's (IDE) publication history. It addresses a human reviewer and a coding agent picking up the project. Read [specification](specification.md) first for the project's requirements and open decisions.
@@ -25,11 +25,12 @@ This knowledge base documents the development of the IDE Zotero Data Story, a sc
 | [narrative](narrative.md) | Substance detail: the 6-step scroll narrative and its layout mapping | on narrative redesign |
 | [design](design.md) | Form: colour tokens, typography, shape encoding | on design system refactor |
 | [journal](journal.md) | Genesis: how the project got here | per session |
+| [plan](plan.md) | Steering: phases, milestones, status tracker for the redesign | per milestone |
 
 ## Reading paths
 
 - Onboarding: [specification](specification.md) → [data](data.md) → [architecture](architecture.md) → [narrative](narrative.md).
-- Understanding the planned redesign: [specification](specification.md) (Decisions) → [journal](journal.md).
+- Picking up the redesign work: [plan](plan.md) (status tracker) → [specification](specification.md) (Decisions) → [journal](journal.md).
 - Working on the visual layer: [design](design.md) → [narrative](narrative.md) → [architecture](architecture.md).
 
 ## Convention
