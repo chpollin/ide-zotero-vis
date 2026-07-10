@@ -18,7 +18,7 @@ The story reads as light editorial design: a bright, reduced surface with editor
 
 ## Design stance
 
-Colour carries meaning, not decoration: pillar colour and item-type shape are the two encodings that persist across every layout transition, so the visual language stays legible independent of arrangement. Geometry stays restrained: a left border on step cards, a top border as a stats separator, no gradients or drop shadows beyond the particle fill pass. Typography splits function cleanly, serif for editorial voice (titles, stat numbers), sans for interface and data labels.
+Colour is an encoding channel rather than decoration. Pillar colour and item-type shape are the two encodings that persist across every layout transition, so the visual language stays legible independent of arrangement. Geometry stays restrained, a left border on step cards, a top border as a stats separator, no gradients or drop shadows beyond the particle fill pass. Typography splits function cleanly, serif for editorial voice (titles, stat numbers), sans for interface and data labels.
 
 ## Design system
 
@@ -32,11 +32,11 @@ Merriweather (serif, weight 700) carries titles and stat numbers; Inter (sans, w
 
 ### Shape encoding
 
-Publication type maps to one of four particle shapes (square, circle, triangle, diamond) and to a radius; both mappings are canonical in `src/data.js` (`TYPE_SHAPE`, `TYPE_RADIUS`) and described in [data](data.md), not duplicated here.
+Publication type maps to one of four particle shapes (square, circle, triangle, diamond) and to a radius; both mappings are canonical in `src/data.js` (`TYPE_SHAPE`, `TYPE_RADIUS`) and described in [data](data.md); this document does not duplicate them.
 
 ## Particle rendering
 
-Particles render in two passes: a fill pass with a soft drop shadow (`shadowBlur: 3`, low-opacity black, slight y-offset) and a stroke pass without shadow for a crisp outline. Hover boosts radius by a fixed amount and shows a tooltip with semantic type, pillar, and year labels. Transitions animate via lerp interpolation with a stagger delay per particle, snapping below a small threshold to avoid perpetual micro-motion. Network edges render as a single batched path per frame rather than one stroke call per edge.
+Particles render in two passes, a fill pass with a soft drop shadow (`shadowBlur: 3`, low-opacity black, slight y-offset) and a stroke pass without shadow for a crisp outline. Hover boosts radius by a fixed amount and shows a tooltip with semantic type, pillar, and year labels. Transitions animate via lerp interpolation with a stagger delay per particle, snapping below a small threshold to avoid perpetual micro-motion. Network edges render as a single batched path per frame rather than one stroke call per edge.
 
 ## Annotation layer
 

@@ -39,7 +39,7 @@ No `package.json`, no `node_modules`, no build step. Everything loads via CDN; t
 | `src/narrative.js` | Bilingual (DE/EN) language switching | `window.IDENarrative` |
 | `src/explorer.js` | Interactive post-story mode: own canvas, filters, detail panel | `window.IDEExplorer` |
 
-Each module is an IIFE (`(function () { 'use strict'; ... })()`) attaching its public surface to a `window.IDE*` namespace. There is no module bundler and no `import`/`export`; load order in `index.html` is a hard dependency, not a convention.
+Each module is an IIFE (`(function () { 'use strict'; ... })()`) attaching its public surface to a `window.IDE*` namespace. There is no module bundler and no `import`/`export`; load order in `index.html` is a hard dependency rather than a mere convention.
 
 ### Load order (index.html)
 
@@ -74,13 +74,13 @@ Canvas elements are scaled for `devicePixelRatio`; the offscreen base-map canvas
 
 ## Scroll mechanics
 
-The side-by-side layout (25% text panel, 75% sticky canvas; ADR-004 in [specification](specification.md)) uses native CSS `position: sticky`, not a scroll-pinning library. Scrollama drives step transitions: `step: '#steps .step'`, `offset: 0.5` (trigger at 50% viewport height), `progress: true`; resize handling is debounced at 250ms and calls `scroller.resize()`.
+The side-by-side layout (25% text panel, 75% sticky canvas; ADR-004 in [specification](specification.md)) uses native CSS `position: sticky` and no scroll-pinning library. Scrollama drives step transitions: `step: '#steps .step'`, `offset: 0.5` (trigger at 50% viewport height), `progress: true`; resize handling is debounced at 250ms and calls `scroller.resize()`.
 
 `onStepEnter` applies the layout mapped to the entered step (`LAYOUT_MAP` in `src/scroll.js`, full mapping documented in [narrative](narrative.md)) and toggles the `.is-active` / `.is-exited` CSS classes that drive step opacity. `onStepExit` deactivates the Explorer when scrolling back up past its step. A fixed progress bar (`#progress-bar`) tracks scroll position relative to the `#scrolly` container via a `scroll` event listener; a bouncing scroll indicator is shown on the intro step and hidden elsewhere via a CSS `.visible` class toggle (not inline styles, to avoid a known flicker).
 
 ## Network precomputation
 
-The scrollytelling network layout precomputes a bipartite force simulation (item nodes and creator nodes, excluding the institutional "IDE" author) once via `precomputeNetworkLayout()`, running a fixed number of simulation ticks ahead of time rather than ticking live during scroll. Positions are cached and rescaled to canvas size per render. The Explorer runs an independent, item-to-item network (linked by shared creators, not bipartite) with its own simulation parameters.
+The scrollytelling network layout precomputes a bipartite force simulation (item nodes and creator nodes, excluding the institutional "IDE" author) once via `precomputeNetworkLayout()`, running a fixed number of simulation ticks ahead of time rather than ticking live during scroll. Positions are cached and rescaled to canvas size per render. The Explorer runs an independent, item-to-item network (linked by shared creators) with its own simulation parameters.
 
 ## Security
 

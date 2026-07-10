@@ -53,9 +53,9 @@ Limits. No text search, no URL-addressable state; see the redesign decision belo
 
 Context. Choosing an application framework for a scrollytelling data visualization.
 
-Wahl. Vanilla JavaScript (ES6+) with IIFE modules, no framework.
+Decision. Vanilla JavaScript (ES6+) with IIFE modules, no framework.
 
-Begründung. Scrollytelling needs direct DOM manipulation for scroll triggers; the particle engine renders to canvas, not the DOM, so a virtual DOM buys nothing; the project stays deployable with no build or transpilation step; comparable editorial data stories (The Pudding) are built the same way.
+Rationale. Scrollytelling needs direct DOM manipulation for scroll triggers; the particle engine renders to canvas rather than the DOM, so a virtual DOM buys nothing; the project stays deployable with no build or transpilation step; comparable editorial data stories (The Pudding) are built the same way.
 
 Effect. The codebase stayed small and dependency-free; onboarding a new contributor requires no toolchain setup.
 
@@ -63,9 +63,9 @@ Effect. The codebase stayed small and dependency-free; onboarding a new contribu
 
 Context. Rendering several hundred animated particles per view.
 
-Wahl. Canvas 2D for particles, with an SVG overlay layer reserved for axes, gridlines, and labels.
+Decision. Canvas 2D for particles, with an SVG overlay layer reserved for axes, gridlines, and labels.
 
-Begründung. SVG degrades under animation at this particle count; canvas gives direct access to shadow rendering (`ctx.shadowBlur`) and smooth `requestAnimationFrame`-driven interpolation; hover detection is distance-based rather than per-DOM-node.
+Rationale. SVG degrades under animation at this particle count; canvas gives direct access to shadow rendering (`ctx.shadowBlur`) and smooth `requestAnimationFrame`-driven interpolation; hover detection is distance-based rather than per-DOM-node.
 
 Effect. Rendering stays smooth; hit-testing and tooltips are implemented once in `canvas-utils.js` and shared between the scrollytelling and Explorer engines.
 
@@ -73,9 +73,9 @@ Effect. Rendering stays smooth; hit-testing and tooltips are implemented once in
 
 Context. The side-by-side layout (25% text panel, 75% sticky canvas) originally used GSAP ScrollTrigger for pinning.
 
-Wahl. Replace GSAP ScrollTrigger with native CSS `position: sticky`.
+Decision. Replace GSAP ScrollTrigger with native CSS `position: sticky`.
 
-Begründung. Native sticky positioning is sufficient for a fixed side-by-side layout and removes an external dependency (~80KB).
+Rationale. Native sticky positioning is sufficient for a fixed side-by-side layout and removes an external dependency (~80KB).
 
 Effect. GSAP and its CDN tag were removed entirely (2026-03-06); Scrollama remains for step-triggered layout changes.
 
@@ -83,9 +83,9 @@ Effect. GSAP and its CDN tag were removed entirely (2026-03-06); Scrollama remai
 
 Context. Choosing between an overlay-on-visualization pattern (common in scrollytelling) and a permanently visible text column.
 
-Wahl. 25% left text panel, always visible, next to a 75% sticky canvas on the right.
+Decision. 25% left text panel, always visible, next to a 75% sticky canvas on the right.
 
-Begründung. Keeps the narrative text readable at all times instead of overlaying and potentially obscuring the visualization; degrades to a stacked overlay layout with backdrop blur on narrow viewports.
+Rationale. Keeps the narrative text readable at all times instead of overlaying and potentially obscuring the visualization; degrades to a stacked overlay layout with backdrop blur on narrow viewports.
 
 Effect. Narrative and visualization coexist without occlusion on desktop; mobile keeps the overlay pattern for space reasons.
 
@@ -93,9 +93,9 @@ Effect. Narrative and visualization coexist without occlusion on desktop; mobile
 
 Context. Choosing the story's core visual metaphor.
 
-Wahl. The same set of particles rearranges across layouts (timeline, clusters, network, map, cloud); shape encodes publication type throughout.
+Decision. The same set of particles rearranges across layouts (timeline, clusters, network, map, cloud); shape encodes publication type throughout.
 
-Begründung. Coherence ("these are the same data points") paired with a narrative shift ("now I see them differently") is the intended reading experience, inspired by The Pudding's bubble-rearrangement pattern.
+Rationale. Coherence ("these are the same data points") paired with a narrative shift ("now I see them differently") is the intended reading experience, inspired by The Pudding's bubble-rearrangement pattern.
 
 Effect. Particle identity (id, shape, colour) persists across every layout transition; only target position, radius, and opacity change.
 
@@ -115,7 +115,7 @@ Status. Decided, not implemented. `src/data.js` and `scripts/geocode.py` still r
 
 The genesis intro becomes a true temporal growth: items appear chronologically as the user scrolls, co-authorship lines grow in step with the items they connect, and scroll progress drives simulated time. Today genesis only calls the `timeline` layout with a slower particle stagger and draws no lines.
 
-The timeline view becomes strictly data-faithful: x-position is date, not a year-bin with items drifting rightward within a bin. Where item density requires it, a beeswarm arrangement replaces binning so items keep their true date while avoiding overlap.
+The timeline view becomes strictly data-faithful, with x-position encoding the item's actual date. The current year-binning, in which items drift rightward within a bin, is dropped. Where item density requires it, a beeswarm arrangement replaces binning so items keep their true date while avoiding overlap.
 
 The network view is rebuilt, preferably as a person graph with authors as visible nodes and co-authorship as edges, rather than the current bipartite item-and-creator graph. This is contingent on checking the redesign against the real co-authorship data first, to confirm the resulting graph is legible and not a dense, uninformative mass.
 
@@ -133,7 +133,7 @@ Further build-out of the map/geography view is out of scope for this redesign.
 
 ### 5. Ambition
 
-The redesign targets a distinctive UI and visual design, not a like-for-like port of the current views.
+The redesign targets a distinctive UI and visual design. A like-for-like port of the current views would fall short of that goal.
 
 Status. Decided, not implemented. The current scrollytelling and Explorer behaviour is described as-is in [narrative](narrative.md) and [architecture](architecture.md).
 

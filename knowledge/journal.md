@@ -13,7 +13,7 @@ language: en
 related: [INDEX, specification]
 ---
 
-This journal is a readable account of the project's iterations, not a complete session chronicle; individual commits stay in the git history. It is reconstructed retrospectively as of 2026-07-10 for the entries before that date.
+This journal is a readable account of the project's iterations; a complete session chronicle is out of scope, and individual commits stay in the git history. It is reconstructed retrospectively as of 2026-07-10 for the entries before that date.
 
 ## Entries
 
@@ -21,39 +21,39 @@ This journal is a readable account of the project's iterations, not a complete s
 
 Goal. Stand up an interactive Zotero explorer for the IDE library.
 
-Verlauf. The earliest commits build an Explorer with filtering and marker clustering against the live Zotero API, add a `DATA.md` and `DESIGN.md` at the repository root, move styles into an external stylesheet, and add GitHub Pages deployment instructions.
+Course. The earliest commits build an Explorer with filtering and marker clustering against the live Zotero API, add a `DATA.md` and `DESIGN.md` at the repository root, move styles into an external stylesheet, and add GitHub Pages deployment instructions.
 
-Ergebnis. A working Explorer-centric prototype with root-level documentation, predating the scrollytelling narrative and the `knowledge/` folder.
+Outcome. A working Explorer-centric prototype with root-level documentation, predating the scrollytelling narrative and the `knowledge/` folder.
 
 ### 2026-03-06 Scrollytelling redesign and dead code removal
 
 Goal. Turn the Explorer prototype into a guided scrollytelling data story and clean up accumulated dead code.
 
-Verlauf. Three commits land the same day. `f758039` removes the GSAP/ScrollTrigger CDN dependency, unused era logic (`era`/`resolveEra`/`ERA_BOUNDARIES`), unused enriched fields (`shortTitle`, `meetingName`, `tags`), and other dead exports. `eecc30d` replaces the earlier phyllotaxis-cloud intro with a genesis temporal network concept, introduces the side-by-side layout (25% text panel, 75% sticky canvas) using native CSS `position: sticky` instead of GSAP pinning, and rewrites the knowledge docs and README to match. `bcafdec` extracts shared canvas utilities into `canvas-utils.js` (deduplicating lerp/draw/hit-detect/tooltip logic), replaces magic numbers with named constants, fixes a cache mutation bug (missing shallow copy before `Date` conversion), adds accessibility attributes (`role="img"`, `aria-label`, focus management), and deletes the now-obsolete root-level `DATA.md`, `DESIGN.md`, `src/app.js`, and `src/logger.js` in favour of the `knowledge/` folder.
+Course. Three commits land the same day. `f758039` removes the GSAP/ScrollTrigger CDN dependency, unused era logic (`era`/`resolveEra`/`ERA_BOUNDARIES`), unused enriched fields (`shortTitle`, `meetingName`, `tags`), and other dead exports. `eecc30d` replaces the earlier phyllotaxis-cloud intro with a genesis temporal network concept, introduces the side-by-side layout (25% text panel, 75% sticky canvas) using native CSS `position: sticky` instead of GSAP pinning, and rewrites the knowledge docs and README to match. `bcafdec` extracts shared canvas utilities into `canvas-utils.js` (deduplicating lerp/draw/hit-detect/tooltip logic), replaces magic numbers with named constants, fixes a cache mutation bug (missing shallow copy before `Date` conversion), adds accessibility attributes (`role="img"`, `aria-label`, focus management), and deletes the now-obsolete root-level `DATA.md`, `DESIGN.md`, `src/app.js`, and `src/logger.js` in favour of the `knowledge/` folder.
 
-Ergebnis. The eight-file `knowledge/` structure (`01-data-analysis.md` through `07-implementation-notes.md` plus `README.md`) is established, root docs consolidated into README, and the side-by-side scrollytelling layout in place.
+Outcome. The eight-file `knowledge/` structure (`01-data-analysis.md` through `07-implementation-notes.md` plus `README.md`) is established, root docs consolidated into README, and the side-by-side scrollytelling layout in place.
 
 ### 2026-03-19 Shape encoding, semantic labels, annotations
 
 Goal. Move from size-only encoding to a richer visual language and add SVG annotations across all views.
 
-Verlauf. `5d56eab` adds shape-based rendering (square/circle/diamond/triangle) replacing size-only encoding, adds the SVG annotation layer (axes, labels, gridlines) to every view, replaces the earlier genesis force-simulation with a cleaner timeline-based progressive reveal, redesigns the clusters layout as compact spiral groups distinct from the timeline swim-lanes, adds pillar filter buttons to the scrollytelling views, adds bilingual semantic pillar labels (Schools→Lehre, RIDE→Rezensionen, SIDE→Forschung), adds the TopoJSON base map for the geography view, and adds core-researcher network highlighting. Network line drawing is extracted into `canvas-utils.js`; dead genesis force-simulation code is removed; `scripts/geocode.py` is added for Wikidata-based geo enrichment.
+Course. `5d56eab` adds shape-based rendering (square/circle/diamond/triangle) replacing size-only encoding, adds the SVG annotation layer (axes, labels, gridlines) to every view, replaces the earlier genesis force-simulation with a cleaner timeline-based progressive reveal, redesigns the clusters layout as compact spiral groups distinct from the timeline swim-lanes, adds pillar filter buttons to the scrollytelling views, adds bilingual semantic pillar labels (Schools→Lehre, RIDE→Rezensionen, SIDE→Forschung), adds the TopoJSON base map for the geography view, and adds core-researcher network highlighting. Network line drawing is extracted into `canvas-utils.js`; dead genesis force-simulation code is removed; `scripts/geocode.py` is added for Wikidata-based geo enrichment.
 
-Ergebnis. The current visual and narrative baseline: shape-encoded particles, annotated views, semantic labels, pillar filtering, a working (if not yet chronologically animated) genesis intro.
+Outcome. The current visual and narrative baseline: shape-encoded particles, annotated views, semantic labels, pillar filtering, a working (if not yet chronologically animated) genesis intro.
 
 ### 2026-03-20 Gitignore maintenance
 
 Goal. Keep local build artefacts out of version control.
 
-Verlauf. `.gitignore` updated (`8a1f514`).
+Course. `.gitignore` updated (`8a1f514`).
 
-Ergebnis. No functional change.
+Outcome. No functional change.
 
 ### 2026-07-10 Documentation restructuring and redesign decisions
 
 Goal. Bring `knowledge/` in line with the Promptotyping Documents convention (frontmatter, function-based filenames, no redundancy) and record decisions that had accumulated informally.
 
-Verlauf. The eight thematically-numbered knowledge files (`01-data-analysis.md` through `07-implementation-notes.md`, `README.md`) are consolidated into function-named documents: [data](data.md), [specification](specification.md), [architecture](architecture.md), [design](design.md), [narrative](narrative.md), [journal](journal.md), and a navigation-only [INDEX](INDEX.md). Redundant content that had drifted across three or four files (the pillar filter description, the `LAYOUT_MAP` table, the Scrollama configuration, the `TYPE_SHAPE`/`TYPE_RADIUS` tables) is consolidated to one location each, with the others linking in. Volatile counts ("~441 particles", "34 geo entries") are replaced with qualitative statements, since they drift with every Zotero library change. Two decisions that had been made in conversation but not written down are recorded in [specification](specification.md): moving to a static, committed `data/items.json` built by a new `scripts/build.py`, with the Zotero API key moved out of the client into a build-time environment variable; and a visualization redesign covering a chronologically animated genesis, a data-faithful (beeswarm) timeline, a reconsidered person-graph network view pending validation against the real co-authorship data, a new streamgraph aggregate view, and Explorer robustness work (search, filters, URL state, a real dialog, screen-reader alternative, render-loop pausing). Neither decision is implemented; no application code changed in this session.
+Course. The eight thematically-numbered knowledge files (`01-data-analysis.md` through `07-implementation-notes.md`, `README.md`) are consolidated into function-named documents: [data](data.md), [specification](specification.md), [architecture](architecture.md), [design](design.md), [narrative](narrative.md), [journal](journal.md), and a navigation-only [INDEX](INDEX.md). Redundant content that had drifted across three or four files (the pillar filter description, the `LAYOUT_MAP` table, the Scrollama configuration, the `TYPE_SHAPE`/`TYPE_RADIUS` tables) is consolidated to one location each, with the others linking in. Volatile counts ("~441 particles", "34 geo entries") are replaced with qualitative statements, since they drift with every Zotero library change. Two decisions that had been made in conversation but not written down are recorded in [specification](specification.md): moving to a static, committed `data/items.json` built by a new `scripts/build.py`, with the Zotero API key moved out of the client into a build-time environment variable; and a visualization redesign covering a chronologically animated genesis, a data-faithful (beeswarm) timeline, a reconsidered person-graph network view pending validation against the real co-authorship data, a new streamgraph aggregate view, and Explorer robustness work (search, filters, URL state, a real dialog, screen-reader alternative, render-loop pausing). Neither decision is implemented; no application code changed in this session.
 
 Dead End. None; the eight source files map cleanly onto the six-function target structure without leftover content.
 
@@ -61,13 +61,13 @@ Dead End. None; the eight source files map cleanly onto the six-function target 
 
 The following reference material informed the original visual design and is preserved here rather than carried as a live knowledge document, since it no longer changes.
 
-Central design principle: one dataset, many perspectives through particle transitions. The same points rearrange, while shape encodes publication type throughout (square=book, circle=article, diamond=short form, triangle=presentation), producing coherence ("these are the same data") and a narrative shift ("now I see them differently").
+The central design principle is one dataset, many perspectives through particle transitions. The same points rearrange, while shape encodes publication type throughout (square=book, circle=article, diamond=short form, triangle=presentation), producing coherence ("these are the same data") and a narrative shift ("now I see them differently").
 
 The Pudding's "Billboard Top 10 Hits" (D3 force simulation plus Scrollama, bubbles rearranging semantically) and "United States of Abortion Mazes" (Canvas plus Scrollama, gamified navigation) informed the particle-rearrangement and interactive-after-passive patterns respectively. The Pudding's general stack, D3 plus Scrollama plus vanilla JS, single HTML file, no build tool, is the direct model for [ADR-001](specification.md#adr-001-no-react).
 
 The New York Times' "How the Virus Got Out" (canvas-based particle streams along geographic paths) informed the geography view's item-flight concept; "342,000 Swings Later, Derek Jeter" (D3 plus scroll events) informed the timeline's scroll-synchronous reveal.
 
-Reuters Graphics' "A Torrent of Trash" (SVG plus D3 plus Scrollama, illustration and data hybrid) suggested typographic and illustrative elements between data acts, not carried into the current design.
+Reuters Graphics' "A Torrent of Trash" (SVG plus D3 plus Scrollama, illustration and data hybrid) suggested typographic and illustrative elements between data acts; this was not carried into the current design.
 
 American Panorama (Leaflet plus D3, layered historical atlas) and VOSviewer (bibliometric co-citation networks) informed, respectively, the idea of temporal layers on the map and the co-authorship network concept. Paper Machines (a Zotero plugin doing LDA topic modelling over Zotero corpora) suggested a topic-clustering angle on collections and tags that was not pursued, given the sparse and unsystematic tagging noted in [data](data.md).
 

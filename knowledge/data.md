@@ -36,7 +36,7 @@ Zotero's eight relevant item types (book, journalArticle, conferencePaper, bookS
 
 ### Core researchers
 
-`CORE_RESEARCHERS` in `src/data.js` names a fixed set of people highlighted in the network layout. The list is a curated editorial choice, not derived from the data.
+`CORE_RESEARCHERS` in `src/data.js` names a fixed set of people highlighted in the network layout. The list is a curated editorial choice; it is not derived from the data.
 
 ### Co-authorship
 
@@ -53,7 +53,7 @@ Place resolution runs in stages, each a fallback for the previous:
 
 ## Limits
 
-Tags are not assigned systematically across items; collections are the primary organizing structure, not tags. Only part of the item set carries a resolvable place, items without one are shown as a distinct row rather than omitted. Abstracts are present for some item types only. The dataset itself is frozen; the Zotero group has seen no new entries since 2024-05, a fact relevant to the static-pipeline decision in [specification](specification.md).
+Tags are not assigned systematically across items; the primary organizing structure is collections. Only part of the item set carries a resolvable place, items without one are shown as a distinct row rather than omitted. Abstracts are present for some item types only. The dataset itself is frozen; the Zotero group has seen no new entries since 2024-05, a fact relevant to the static-pipeline decision in [specification](specification.md).
 
 ## Related
 
