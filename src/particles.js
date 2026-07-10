@@ -23,6 +23,10 @@
   let dateExtent = null;
   let reducedMotion = false;
 
+  // Streamgraph (aggregate) step state.
+  let streamResult = null;
+  let streamProgress = 0;
+
   // Person-graph (network step) state. Computed lazily on first network entry.
   let personMarks = [];
   let personMarkMap = {};
@@ -134,9 +138,17 @@
     }
 
     // Item particles: in the network step these lerp into faint satellites
-    // around their authors and read as a background layer under the person graph.
+    // around their authors and read as a background layer under the person graph;
+    // in the streamgraph step they settle into their (year, band) grain slots
+    // under the translucent area.
     window.IDECanvasUtils.lerpParticles(particles, now, { threshold: 0.5 });
     window.IDECanvasUtils.drawParticles(ctx, particles);
+
+    // Streamgraph: translucent stacked area over the grains, so the aggregate
+    // reads as composed from the same particles (ADR-005).
+    if (currentLayout === 'streamgraph' && streamResult) {
+      drawStreamAreas();
+    }
 
     // Person graph overlay (network step): edges then nodes then labels, each
     // line connecting two visible person marks.
@@ -236,6 +248,15 @@
         p.genesisBaseRadius = p.baseRadius;
       });
       applyGenesisReveal();
+    } else if (layoutName === 'streamgraph') {
+      layoutResult = window.IDELayouts.streamgraph(particles, width, height);
+      streamResult = layoutResult;
+      particles.forEach(function (p) {
+        p.streamTargetOpacity = p.targetOpacity;
+        p.streamBaseRadius = p.baseRadius;
+      });
+      if (reducedMotion) streamProgress = 1;
+      applyStreamReveal();
     } else {
       const fn = window.IDELayouts[layoutName];
       if (fn) layoutResult = fn(particles, width, height);
@@ -342,6 +363,80 @@
     el.text(new Date(ms).getFullYear());
   }
 
+  // ─── Streamgraph Growth ───────────────────────────
+  // Scroll progress on the aggregate step reveals the stack left to right: the
+  // area is clipped to the progress x and grains appear once progress reaches
+  // their year. Reduced motion renders the full stack at once.
+
+  function applyStreamReveal() {
+    particles.forEach(function (p) {
+      const appear = p.streamAppear == null ? 1 : p.streamAppear;
+      const visible = reducedMotion || streamProgress >= appear;
+      if (visible) {
+        p.targetOpacity = p.streamTargetOpacity;
+        p.baseRadius = p.streamBaseRadius;
+      } else {
+        p.targetOpacity = 0;
+        p.baseRadius = 0;
+      }
+    });
+  }
+
+  function setStreamProgress(progress) {
+    if (currentLayout !== 'streamgraph') return;
+    streamProgress = Math.max(0, Math.min(1, progress));
+    if (!reducedMotion) applyStreamReveal();
+  }
+
+  function drawStreamAreas() {
+    const series = streamResult.series;
+    const margin = streamResult.margin;
+    const x = streamResult.scales.x;
+
+    const pr = reducedMotion ? 1 : streamProgress;
+    const clipRight = margin.left + pr * ((width - margin.right) - margin.left);
+
+    ctx.save();
+    if (pr < 1) {
+      ctx.beginPath();
+      ctx.rect(0, 0, clipRight, height);
+      ctx.clip();
+    }
+
+    series.forEach(function (layer) {
+      if (!layer.hasData) return;
+      const dimmed = !(activePillarFilter === 'all' || activePillarFilter === layer.pillar);
+      const pts = layer.points;
+
+      ctx.globalAlpha = dimmed ? 0.1 : 0.72;
+      ctx.fillStyle = layer.color;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        if (i === 0) ctx.moveTo(pts[i].x, pts[i].yTop);
+        else ctx.lineTo(pts[i].x, pts[i].yTop);
+      }
+      for (let i = pts.length - 1; i >= 0; i--) {
+        ctx.lineTo(pts[i].x, pts[i].yBottom);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp top edge, following the design's hairline data outlines.
+      ctx.globalAlpha = dimmed ? 0.12 : 0.9;
+      ctx.strokeStyle = layer.color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        if (i === 0) ctx.moveTo(pts[i].x, pts[i].yTop);
+        else ctx.lineTo(pts[i].x, pts[i].yTop);
+      }
+      ctx.stroke();
+    });
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
   // ─── Annotation Rendering ─────────────────────────
   function drawAnnotations(layoutName, layoutResult) {
     if (!window.IDEAnnotations) return;
@@ -351,8 +446,85 @@
       drawTimelineAnnotations(layoutResult);
     } else if (layoutName === 'clusters' && layoutResult && layoutResult.clusterPositions) {
       drawClusterAnnotations(layoutResult);
+    } else if (layoutName === 'streamgraph' && layoutResult && layoutResult.streamMode) {
+      drawStreamAnnotations(layoutResult);
     } else if (layoutName === 'map' && layoutResult) {
       drawMapAnnotations(layoutResult);
+    }
+  }
+
+  function drawStreamAnnotations(result) {
+    const scales = result.scales;
+    const margin = result.margin;
+    var lang = (window.IDENarrative && window.IDENarrative.getLanguage()) || 'de';
+    var pillarLabels = window.IDEData.PILLAR_LABELS || {};
+
+    // X axis: biennial year ticks (mono), matching the timeline language.
+    var tickYears = [];
+    for (var yr = 2008; yr <= 2024; yr += 2) tickYears.push(yr);
+    window.IDEAnnotations.drawXAxis(scales.x, width, height, {
+      tickValues: tickYears,
+      tickFormat: d3.format('d'),
+      margin: { bottom: margin.bottom }
+    });
+
+    // Horizontal gridlines and numeric y ticks (items per year).
+    window.IDEAnnotations.drawGridlines(scales.y, width, height, 'horizontal', {
+      ticks: 4,
+      margin: { left: margin.left, right: margin.right }
+    });
+    var yLabels = [];
+    scales.y.ticks(4).forEach(function (v) {
+      yLabels.push({
+        text: String(v),
+        x: margin.left - 8,
+        y: scales.y(v),
+        anchor: 'end',
+        fontSize: '0.58rem',
+        color: 'rgba(0,0,0,0.35)'
+      });
+    });
+    // Y-axis title, top-left of the plot.
+    yLabels.push({
+      text: lang === 'de' ? 'Beiträge / Jahr' : 'Items / year',
+      x: margin.left - 8,
+      y: margin.top - 14,
+      anchor: 'start',
+      className: 'annotation-label'
+    });
+    window.IDEAnnotations.drawLabels(yLabels);
+
+    // Inline pillar band labels, placed at each band's thickest point.
+    var pillarColors = window.IDEData.PILLAR_COLORS;
+    var bandLabels = [];
+    result.series.forEach(function (layer) {
+      if (!layer.hasData || !layer.labelable) return;
+      var labelObj = pillarLabels[layer.pillar];
+      var text = labelObj ? (labelObj[lang] || labelObj.short || layer.pillar) : layer.pillar;
+      bandLabels.push({
+        text: text,
+        x: layer.labelX,
+        y: layer.labelY,
+        anchor: 'middle',
+        className: 'annotation-label-pillar',
+        color: pillarColors[layer.pillar] || 'rgba(0,0,0,0.6)'
+      });
+    });
+    window.IDEAnnotations.drawLabels(bandLabels);
+
+    // Undated tray label.
+    if (result.undated && result.undated.count > 0) {
+      var text = lang === 'de'
+        ? 'Ohne Datum (' + result.undated.count + ')'
+        : 'Undated (' + result.undated.count + ')';
+      window.IDEAnnotations.drawLabels([{
+        text: text,
+        x: result.undated.x,
+        y: result.undated.y - 22,
+        anchor: 'middle',
+        fontSize: '0.6rem',
+        color: 'rgba(0,0,0,0.35)'
+      }]);
     }
   }
 
@@ -611,6 +783,27 @@
   }
 
   function applyPillarFilter() {
+    // Streamgraph: filtered pillar stays at grain opacity, others dim; the area
+    // dimming is handled in drawStreamAreas via activePillarFilter, so the
+    // bands stay visible for context (FR-02).
+    if (currentLayout === 'streamgraph') {
+      particles.forEach(function (p) {
+        const appear = p.streamAppear == null ? 1 : p.streamAppear;
+        if (!reducedMotion && streamProgress < appear) {
+          p.targetOpacity = 0;
+          p.baseRadius = 0;
+          return;
+        }
+        if (activePillarFilter === 'all' || p.data.pillar === activePillarFilter) {
+          p.targetOpacity = p.streamTargetOpacity;
+          p.baseRadius = p.streamBaseRadius;
+        } else {
+          p.targetOpacity = 0.04;
+          p.baseRadius = p.data.radius * 0.4;
+        }
+      });
+      return;
+    }
     particles.forEach(function (p) {
       // In genesis, items not yet reached by simulated time stay hidden
       // regardless of the pillar filter.
@@ -643,6 +836,6 @@
   }
 
   // ─── Public API ───────────────────────────────────
-  window.IDEParticles = { init, applyLayout, setGenesisProgress };
+  window.IDEParticles = { init, applyLayout, setGenesisProgress, setStreamProgress };
 
 })();

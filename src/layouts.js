@@ -412,8 +412,157 @@
     };
   }
 
+  // ─── Streamgraph (stacked area of pillars per year) ──
+  //
+  // Aggregate payoff view (M6). Each year 2008..2024 holds a stacked column of
+  // pillar counts; a zero-baseline stacked area over the columns reads the
+  // per-year total as its envelope while each band reads a pillar's share.
+  // Zero-baseline over a wiggle offset because only three pillars carry weight
+  // (Schools, SIDE, RIDE), so honest per-year totals matter more than a
+  // symmetric silhouette, and the total envelope carries the intensification
+  // the timeline step sets up.
+  //
+  // ADR-005 continuity: every dated item flies to a grain slot inside its
+  // (year, pillar) band, one grain per stacked unit, and dims; the translucent
+  // area is drawn over the grains by the engine so the aggregate is visibly
+  // composed from the same particles. Undated items and Events (all undated in
+  // the source) move to a dim tray, since neither sits on the year axis.
+
+  const STREAM_MARGINS = { left: 0.08, right: 0.14, top: 0.12, bottom: 0.14 };
+  // Bottom-to-top stacking order. Schools forms the early base, SIDE and RIDE
+  // stack above it, the thin Varia/Events traces cap the column.
+  const STREAM_PILLAR_ORDER = ['Schools', 'SIDE', 'RIDE', 'Varia', 'Events'];
+  const STREAM_YEAR_MIN = 2008;
+  const STREAM_YEAR_MAX = 2024;
+  // Below this band thickness (px) a pillar carries no inline label, so the
+  // near-empty Varia and Events traces do not print an overlapping tag.
+  const STREAM_LABEL_MIN_THICKNESS = 16;
+
+  function streamgraph(ps, w, h) {
+    const margin = {
+      left: w * STREAM_MARGINS.left,
+      right: w * STREAM_MARGINS.right,
+      top: h * STREAM_MARGINS.top,
+      bottom: h * STREAM_MARGINS.bottom
+    };
+
+    const years = d3.range(STREAM_YEAR_MIN, STREAM_YEAR_MAX + 1);
+    const counts = {};
+    years.forEach(function (y) {
+      counts[y] = {};
+      STREAM_PILLAR_ORDER.forEach(function (p) { counts[y][p] = 0; });
+    });
+
+    const cell = {};       // "year|pillar" → particles in that stacked slot
+    const undated = [];
+    for (const p of ps) {
+      const yr = p.data.year;
+      const pil = p.data.pillar;
+      if (typeof yr === 'number' && yr >= STREAM_YEAR_MIN && yr <= STREAM_YEAR_MAX &&
+          counts[yr] && counts[yr][pil] !== undefined) {
+        counts[yr][pil]++;
+        const k = yr + '|' + pil;
+        (cell[k] = cell[k] || []).push(p);
+      } else {
+        undated.push(p);
+      }
+    }
+
+    const seriesData = years.map(function (y) {
+      return Object.assign({ year: y }, counts[y]);
+    });
+    const maxTotal = d3.max(seriesData, function (d) {
+      return STREAM_PILLAR_ORDER.reduce(function (s, p) { return s + d[p]; }, 0);
+    }) || 1;
+
+    const x = d3.scaleLinear()
+      .domain([STREAM_YEAR_MIN, STREAM_YEAR_MAX])
+      .range([margin.left, w - margin.right]);
+    const y = d3.scaleLinear()
+      .domain([0, maxTotal]).nice()
+      .range([h - margin.bottom, margin.top]);
+
+    const stacked = d3.stack().keys(STREAM_PILLAR_ORDER)(seriesData);
+    const pillarColors = window.IDEData.PILLAR_COLORS;
+
+    // Pixel geometry per layer, plus a year→band lookup for grain placement.
+    const bandByYearPillar = {};
+    years.forEach(function (yr) { bandByYearPillar[yr] = {}; });
+    const series = stacked.map(function (layer) {
+      const pillar = layer.key;
+      let maxThick = 0, labelX = x(STREAM_YEAR_MIN), labelY = 0;
+      const points = layer.map(function (seg, i) {
+        const yr = years[i];
+        const yTop = y(seg[1]);
+        const yBottom = y(seg[0]);
+        bandByYearPillar[yr][pillar] = { yTop: yTop, yBottom: yBottom, count: seg[1] - seg[0] };
+        const thick = yBottom - yTop;
+        if (thick > maxThick) { maxThick = thick; labelX = x(yr); labelY = (yTop + yBottom) / 2; }
+        return { x: x(yr), yTop: yTop, yBottom: yBottom, year: yr };
+      });
+      const hasData = layer.some(function (seg) { return seg[1] - seg[0] > 0; });
+      return {
+        pillar: pillar,
+        color: pillarColors[pillar] || 'rgba(0,0,0,0.4)',
+        points: points,
+        hasData: hasData,
+        labelable: maxThick >= STREAM_LABEL_MIN_THICKNESS,
+        labelX: labelX,
+        labelY: labelY
+      };
+    });
+
+    // Place each dated particle as one grain in its stacked unit slot, so the
+    // grains read as the individual items the band aggregates.
+    const colHalf = Math.min(15, (x(STREAM_YEAR_MIN + 1) - x(STREAM_YEAR_MIN)) * 0.42);
+    Object.keys(cell).forEach(function (k) {
+      const parts = k.split('|');
+      const yr = +parts[0];
+      const pil = parts[1];
+      const arr = cell[k];
+      const band = bandByYearPillar[yr][pil];
+      const n = arr.length;
+      arr.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+      arr.forEach(function (p, idx) {
+        const frac = (idx + 0.5) / n;
+        const jitter = (((idx * 2654435761) % 1000) / 1000 - 0.5) * colHalf;
+        p.targetX = x(yr) + jitter;
+        p.targetY = band.yBottom + (band.yTop - band.yBottom) * frac;
+        p.targetOpacity = 0.3;
+        p.baseRadius = Math.max(1.5, p.data.radius * 0.42);
+        p.streamAppear = (yr - STREAM_YEAR_MIN) / (STREAM_YEAR_MAX - STREAM_YEAR_MIN);
+      });
+    });
+
+    // Undated / off-axis items: dim tray, bottom-right, revealed at full scroll.
+    const trayCols = 7;
+    const traySpacing = 12;
+    const trayX = w - margin.right - (trayCols - 1) * traySpacing;
+    const trayY = h - margin.bottom * 0.5;
+    undated.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+    undated.forEach(function (p, i) {
+      const col = i % trayCols;
+      const row = Math.floor(i / trayCols);
+      p.targetX = trayX + col * traySpacing;
+      p.targetY = trayY + row * traySpacing;
+      p.targetOpacity = 0.22;
+      p.baseRadius = p.data.radius * 0.5;
+      p.streamAppear = 1;
+    });
+
+    const trayCenterX = trayX + (trayCols - 1) * traySpacing / 2;
+    return {
+      streamMode: true,
+      scales: { x: x, y: y },
+      margin: margin,
+      series: series,
+      maxTotal: maxTotal,
+      undated: { count: undated.length, x: trayCenterX, y: trayY }
+    };
+  }
+
   // ─── Export ────────────────────────────────────────
 
-  window.IDELayouts = { cloud, timeline, clusters, map, TYPE_LABELS };
+  window.IDELayouts = { cloud, timeline, clusters, map, streamgraph, TYPE_LABELS };
 
 })();

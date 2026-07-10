@@ -18,7 +18,7 @@ This document consolidates what the Data Story is meant to do, why it is built t
 
 ## Requirements
 
-- FR-01: The story presents the IDE's publication history (2008 to 2024) as a scrollytelling sequence of six narrative steps, each triggering a distinct canvas layout. Acceptance: each step in `index.html` maps to a layout via `LAYOUT_MAP` in `src/scroll.js`.
+- FR-01: The story presents the IDE's publication history (2008 to 2024) as a scrollytelling sequence of seven narrative steps, each triggering a distinct canvas layout. Acceptance: each step in `index.html` maps to a layout via `LAYOUT_MAP` in `src/scroll.js`.
 - FR-02: Every scrollytelling view supports filtering by pillar. Acceptance: pillar buttons dim non-matching particles without removing them from the layout.
 - FR-03: After the scroll sequence, the story hands off to an interactive Explorer with free layout switching, year and pillar filters, and a detail panel per item.
 - FR-04: The interface is bilingual (German default, English toggle), driven by CSS-based language visibility.
@@ -29,7 +29,7 @@ This document consolidates what the Data Story is meant to do, why it is built t
 
 ### Scrollytelling sequence
 
-Purpose. Narrates the IDE's history through six scroll-triggered steps (intro, timeline, pillars, network, geography, explorer handoff).
+Purpose. Narrates the IDE's history through seven scroll-triggered steps (intro, timeline, pillars, aggregate, network, geography, explorer handoff).
 
 Data basis. The full filtered and enriched item set from [data](data.md).
 
@@ -139,9 +139,11 @@ The timeline view becomes strictly data-faithful, with x-position encoding the i
 
 The network view is rebuilt, preferably as a person graph with authors as visible nodes and co-authorship as edges, rather than the current bipartite item-and-creator graph. This is contingent on checking the redesign against the real co-authorship data first, to confirm the resulting graph is legible and not a dense, uninformative mass.
 
-### 2. New aggregate view
+### 2. New aggregate view (implemented 2026-07-10)
 
 A streamgraph of item types or pillars over time, as its own scroll step, complementing the per-item views with an aggregate reading.
+
+Status. Implemented as the `aggregate` step (M6). It draws a zero-baseline stacked area of the five pillar counts per year (2008 to 2024) on the canvas, with the dated particles flying into grain slots inside their `(year, pillar)` band so the aggregate stays visibly composed from the same items (ADR-005). Scroll progress sweeps the build left to right, mirroring the genesis step; `prefers-reduced-motion` renders the full stack at once. The pillar filter keeps the selected band opaque and dims the others to a context layer (FR-02). The zero baseline was chosen over a wiggle silhouette because only three pillars carry temporal weight, so a readable per-year total serves the "shifting output" reading better than a symmetric shape. See [narrative](narrative.md) for the step and [architecture](architecture.md) for the render path.
 
 ### 3. Explorer and robustness
 

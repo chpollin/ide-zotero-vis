@@ -13,6 +13,7 @@
     'intro': 'genesis',
     'timeline': 'timeline',
     'pillars': 'clusters',
+    'aggregate': 'streamgraph',
     'network': 'network',
     'geography': 'map',
     'explorer': 'cloud'
@@ -74,17 +75,24 @@
   }
 
   function handleStepProgress({ element }) {
-    // The intro step maps its own scroll geometry to genesis simulated time.
+    // The intro and aggregate steps map their own scroll geometry to a 0..1
+    // build progress (genesis simulated time, streamgraph left-to-right reveal).
     // Deriving progress from the element rect (rather than Scrollama's
-    // offset-relative progress) makes the growth start at 0 when the step top
+    // offset-relative progress) makes the build start at 0 when the step top
     // sits at the viewport top and reach 1 as its bottom leaves, independent of
     // the 0.5 trigger offset used for step activation.
-    if (element.dataset.step !== 'intro' || !window.IDEParticles) return;
+    if (!window.IDEParticles) return;
+    const step = element.dataset.step;
+    if (step !== 'intro' && step !== 'aggregate') return;
 
     const rect = element.getBoundingClientRect();
     const runway = rect.height - window.innerHeight;
     const progress = runway > 0 ? -rect.top / runway : 1;
-    window.IDEParticles.setGenesisProgress(progress);
+    if (step === 'intro') {
+      window.IDEParticles.setGenesisProgress(progress);
+    } else {
+      window.IDEParticles.setStreamProgress(progress);
+    }
   }
 
   function handleStepExit({ element, direction }) {

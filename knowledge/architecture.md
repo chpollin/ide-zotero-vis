@@ -33,7 +33,7 @@ No `package.json`, no `node_modules`, no build step. Everything loads via CDN; t
 | `src/data.js` | Fetches the pre-built `data/items.json`, shared frontend constants (pillar colours/labels, type shapes, core researchers) | `window.IDEData` |
 | `src/canvas-utils.js` | Shared canvas primitives: shape tracing, lerp interpolation, draw, hit-detection, tooltip content, base map rendering | `window.IDECanvasUtils` |
 | `src/annotations.js` | SVG annotation layer: axes, gridlines, labels | `window.IDEAnnotations` |
-| `src/layouts.js` | Four layout functions (cloud, timeline, clusters, map) | `window.IDELayouts` |
+| `src/layouts.js` | Five layout functions (cloud, timeline, clusters, streamgraph, map) | `window.IDELayouts` |
 | `src/graph.js` | Shared person graph (ADR-007): co-authorship computation, deterministic force layout, canvas rendering of nodes, edges, labels, tooltip content | `window.IDEGraph` |
 | `src/particles.js` | Scrollytelling canvas engine, person-graph network step, genesis growth, pillar filter | `window.IDEParticles` |
 | `src/scroll.js` | Scrollama step handling, layout dispatch, progress bar, scroll indicator | `window.IDEScroll` |
@@ -97,6 +97,10 @@ The story and the Explorer share one network semantics through `src/graph.js` (`
 ## Genesis growth
 
 The intro step renders a scroll-driven chronological growth. `particles.js` precomputes, once at init, each particle's normalized appearance threshold from its date across the data's date extent, and an item-to-item co-authorship edge list reduced to pairs sharing at least two creators. `scroll.js` registers `onStepProgress` and, for the intro step, converts the step element's own scroll geometry into a 0 to 1 value passed to `IDEParticles.setGenesisProgress`; this gates each particle's target opacity and radius so items grow in as simulated time reaches their date. The render loop draws the co-authorship edges via the shared `drawNetworkLines` helper, which already skips edges with an invisible endpoint. A ghost year label is maintained directly on the SVG annotation layer. `prefers-reduced-motion` short-circuits the reveal to the full end state.
+
+## Streamgraph growth (aggregate step)
+
+The `aggregate` step renders a scroll-driven stacked-area build (M6). `layouts.streamgraph` aggregates the dated items into pillar counts per year, builds a `d3.stack` on a zero baseline, and places every dated particle in a grain slot inside its `(year, pillar)` band, one grain per stacked unit; Events and undated items move to a dim tray. `particles.js` captures each grain's intended opacity and a per-grain `streamAppear` threshold, then draws the translucent stacked area on canvas over the grains in the render loop, so the area reads as composed from the same particles (ADR-005). `scroll.js` reuses the intro step's rect-based progress geometry, passing a 0 to 1 value to `IDEParticles.setStreamProgress`, which gates each grain by `streamAppear` and clips the area horizontally so the stack sweeps in left to right. The aggregate step carries an explicit `min-height` beyond one viewport (`style.css`) so it has the scroll runway the sweep needs. `prefers-reduced-motion` short-circuits to the full stack. The pillar filter dims non-matching bands and grains to a context layer while keeping the selected pillar opaque. The aggregation is asserted by `test/streamgraph.test.js`.
 
 ## Security
 

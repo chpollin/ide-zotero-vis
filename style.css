@@ -436,6 +436,13 @@ html[lang="en"] .lang-de {
   pointer-events: auto;
 }
 
+/* The aggregate step drives a left-to-right build of the streamgraph from its
+   own scroll runway (like the intro/genesis step), so it needs height beyond
+   one viewport for the progress to sweep through. */
+.step[data-step="aggregate"] {
+  min-height: 180vh;
+}
+
 .step[data-step="intro"].is-exited {
   opacity: 0.25;
   pointer-events: none;

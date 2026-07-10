@@ -99,6 +99,14 @@ Course. A new shared module `src/graph.js` (`window.IDEGraph`) owns the ADR-007 
 
 Outcome. 65 person nodes in one component at the ADR-007 defaults, verified by `test/network.test.js` (node count, single component, no edge to an invisible node, filtered subset stays coherent). Playwright against the running site confirmed the person hover tooltip and ego-network highlight, the hidden filter on the network step, the Explorer network under a pillar filter, and a clean console; genesis and timeline regressed cleanly.
 
+### 2026-07-10 Streamgraph step (M6)
+
+Goal. Add the aggregate payoff the per-item views lack, a streamgraph of pillars over time as its own scroll step (specification §2, milestone M6 in [plan](plan.md)).
+
+Course. A new `streamgraph` layout in `layouts.js` aggregates dated items into pillar counts per year and builds a `d3.stack` on a zero baseline; the dated particles fly into grain slots inside their `(year, pillar)` band so the area stays composed from the same items (ADR-005). `particles.js` draws the translucent area on canvas over the grains, `scroll.js` reuses the intro step's rect-based progress to sweep the build left to right, and the aggregate step gets explicit height in `style.css` for the runway. The step slots between pillars and network, moving the story from category through time dynamics to collaboration. FR-01 moved from six steps to seven. A zero baseline was chosen over a wiggle silhouette because only three pillars (Schools, SIDE, RIDE) carry temporal weight, Events are entirely undated, and the per-year total reads the intensification honestly.
+
+Outcome. Verified with `test/streamgraph.test.js` (yearly pillar sums, stack sum equals dated items) and Playwright against the running site on 8090 with system Chrome, covering the progressive build at several progress values, the pillar filter dimming non-matching bands, and clean regressions of genesis, timeline, pillars, network, and geography; console clean apart from the pre-existing favicon 404.
+
 ## Design inspiration (archived)
 
 Reference material behind the original visual concept, preserved because it no longer changes. The central principle is one dataset, many perspectives through particle transitions, with shape encoding the publication type throughout. The Pudding informed the particle-rearrangement pattern and the no-build stack (ADR-001), NYT Graphics the geographic particle flight and scroll-synchronous reveal, Reuters Graphics an illustration hybrid that was not adopted, VOSviewer the co-authorship network idea, and Paper Machines a topic-clustering angle dropped for lack of systematic tagging.
