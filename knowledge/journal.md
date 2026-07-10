@@ -107,6 +107,14 @@ Course. A new `streamgraph` layout in `layouts.js` aggregates dated items into p
 
 Outcome. Verified with `test/streamgraph.test.js` (yearly pillar sums, stack sum equals dated items) and Playwright against the running site on 8090 with system Chrome, covering the progressive build at several progress values, the pillar filter dimming non-matching bands, and clean regressions of genesis, timeline, pillars, network, and geography; console clean apart from the pre-existing favicon 404.
 
+### 2026-07-10 Explorer search, filters, URL state (M7)
+
+Goal. Turn the Explorer into an addressable research view with free-text search, type and person facets, and state that survives reload via its URL (specification §3, milestone M7 in [plan](plan.md)).
+
+Course. `explorer.js` gained a debounced, diacritic-insensitive search over titles and creator names (NFD fold), a type facet over the four shape categories reusing the legend glyphs, and a person filter set by clicking a person node in the network layout, shown as a chip with a remove control. All filters reduce the particle set, consistent with the pre-M7 year and pillar behaviour. The full state serializes into `location.hash` (`#explorer?layout=&pillar=&type=&q=&person=&ymin=&ymax=&item=`), updated via `replaceState` for filters and `pushState` for item selection so Back closes the detail panel; a hash on load activates the Explorer and restores the state (ADR-008 in [specification](specification.md)). Item detail links render only when the item carries a URL, and a copy-link button copies the hash deep link instead of pointing at the private Zotero group. The year sliders got larger hairline-bordered thumbs for touch; a rebuild stays open for M8.
+
+Outcome. Verified with Playwright against the running site on 8090 with system Chrome: search narrows the set and writes `q=` to the hash, the type facet filters and serializes, a network person click sets chip, hash, and detail panel, and a deep link with layout, pillar, search, person, and item restores all five on a fresh load (the M7 exit condition). The three node tests (network, timeline, streamgraph) pass unchanged; genesis and streamgraph story steps spot-checked clean; console clean apart from the pre-existing favicon 404.
+
 ## Design inspiration (archived)
 
 Reference material behind the original visual concept, preserved because it no longer changes. The central principle is one dataset, many perspectives through particle transitions, with shape encoding the publication type throughout. The Pudding informed the particle-rearrangement pattern and the no-build stack (ADR-001), NYT Graphics the geographic particle flight and scroll-synchronous reveal, Reuters Graphics an illustration hybrid that was not adopted, VOSviewer the co-authorship network idea, and Paper Machines a topic-clustering angle dropped for lack of systematic tagging.

@@ -739,6 +739,156 @@ html[lang="en"] .lang-de {
 #year-filter input[type="range"] {
   width: 90px;
   accent-color: var(--text-primary);
+  height: 20px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* Larger, hairline-bordered thumbs so the year range stays usable on touch
+   (a fuller two-handle rebuild is deferred to M8). */
+#year-filter input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  cursor: pointer;
+}
+#year-filter input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--bg);
+  cursor: pointer;
+}
+
+/* ---------- Explorer search ---------- */
+#explorer-search-wrap {
+  display: flex;
+  align-items: center;
+}
+
+#explorer-search {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  color: var(--text-primary);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.7rem;
+  width: 220px;
+  max-width: 40vw;
+  transition: border-color var(--transition-fast);
+}
+
+#explorer-search::placeholder {
+  color: var(--text-dim);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+#explorer-search:focus {
+  outline: none;
+  border-color: var(--text-primary);
+}
+
+/* ---------- Explorer type facet ---------- */
+#type-filter {
+  display: flex;
+  gap: 0;
+}
+
+.type-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-right: none;
+  padding: 0.3rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.type-btn:last-child {
+  border-right: 1px solid var(--border);
+}
+
+.type-btn:hover:not(.active) {
+  color: var(--text-primary);
+  background: var(--bg-warm);
+}
+
+.type-btn.active {
+  background: var(--text-primary);
+  color: var(--bg);
+  border-color: var(--text-primary);
+}
+
+/* The shape glyph reuses the legend icons; invert it when the button is active. */
+.type-btn.active .legend-shape-icon { background: var(--bg); }
+.type-btn.active .legend-triangle {
+  background: none;
+  border-bottom-color: var(--bg);
+}
+
+/* ---------- Active-filter chips ---------- */
+#explorer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex-basis: 100%;
+}
+
+#explorer-chips:empty {
+  display: none;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--bg-warm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 0.2rem 0.3rem 0.2rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-primary);
+}
+
+.filter-chip-label { white-space: nowrap; }
+
+.filter-chip-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: var(--text-info);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.filter-chip-close:hover {
+  background: var(--text-primary);
+  color: var(--bg);
 }
 
 #pillar-filter {
@@ -970,6 +1120,54 @@ html[lang="en"] .lang-de {
 
 #detail-link a:hover {
   background: var(--text-primary);
+  color: var(--bg);
+}
+
+/* ---------- Detail actions (link + copy deep-link) ---------- */
+#detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+#detail-actions #detail-link { display: inline-block; }
+
+#detail-copy {
+  position: relative;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border: 1px solid var(--text-primary);
+  border-radius: var(--radius);
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+#detail-copy:hover {
+  background: var(--text-primary);
+  color: var(--bg);
+}
+
+/* Transient confirmation after copying the deep link: invert and overlay a
+   checkmark over the (hidden) label. */
+#detail-copy.copied {
+  background: var(--text-primary);
+  color: transparent;
+}
+#detail-copy.copied::after {
+  content: "\2713";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--bg);
 }
 

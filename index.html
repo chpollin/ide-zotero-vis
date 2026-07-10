@@ -266,7 +266,29 @@
           <span class="lang-en">Map</span>
         </button>
       </div>
+      <div id="explorer-search-wrap">
+        <input type="search" id="explorer-search" autocomplete="off"
+               aria-label="Titel und Personen durchsuchen" />
+      </div>
       <div id="filter-controls">
+        <div id="type-filter" role="group" aria-label="Nach Typ filtern">
+          <button class="type-btn" data-type="square" aria-label="Bücher filtern">
+            <span class="legend-shape-icon legend-square"></span>
+            <span class="lang-de">Buch</span><span class="lang-en">Book</span>
+          </button>
+          <button class="type-btn" data-type="circle" aria-label="Artikel filtern">
+            <span class="legend-shape-icon legend-circle"></span>
+            <span class="lang-de">Artikel</span><span class="lang-en">Article</span>
+          </button>
+          <button class="type-btn" data-type="diamond" aria-label="Kurzbeiträge filtern">
+            <span class="legend-shape-icon legend-diamond"></span>
+            <span class="lang-de">Kurzbeitrag</span><span class="lang-en">Short form</span>
+          </button>
+          <button class="type-btn" data-type="triangle" aria-label="Vorträge filtern">
+            <span class="legend-shape-icon legend-triangle"></span>
+            <span class="lang-de">Vortrag</span><span class="lang-en">Presentation</span>
+          </button>
+        </div>
         <div id="year-filter">
           <label>
             <span class="lang-de">Zeitraum:</span>
@@ -287,6 +309,7 @@
           <button class="pillar-btn" data-pillar="Events" aria-label="Events filtern">Events</button>
         </div>
       </div>
+      <div id="explorer-chips" aria-live="polite"></div>
     </div>
     <div id="explorer-main">
       <canvas id="explorer-canvas" role="img" aria-label="Interaktiver Explorer der IDE-Publikationen"></canvas>
@@ -298,7 +321,13 @@
       <div id="detail-meta"></div>
       <div id="detail-abstract"></div>
       <div id="detail-creators"></div>
-      <div id="detail-link"></div>
+      <div id="detail-actions">
+        <div id="detail-link"></div>
+        <button id="detail-copy" type="button">
+          <span class="lang-de">Link kopieren</span>
+          <span class="lang-en">Copy link</span>
+        </button>
+      </div>
     </div>
   </section>
 

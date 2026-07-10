@@ -20,7 +20,7 @@ This document consolidates what the Data Story is meant to do, why it is built t
 
 - FR-01: The story presents the IDE's publication history (2008 to 2024) as a scrollytelling sequence of seven narrative steps, each triggering a distinct canvas layout. Acceptance: each step in `index.html` maps to a layout via `LAYOUT_MAP` in `src/scroll.js`.
 - FR-02: Every scrollytelling view supports filtering by pillar. Acceptance: pillar buttons dim non-matching particles without removing them from the layout.
-- FR-03: After the scroll sequence, the story hands off to an interactive Explorer with free layout switching, year and pillar filters, and a detail panel per item.
+- FR-03: After the scroll sequence, the story hands off to an interactive Explorer with free layout switching, free-text search over titles and creators, year, pillar, type, and person filters, a detail panel per item, and URL-addressable state (`location.hash`) that restores layout, filters, search, and selection on load.
 - FR-04: The interface is bilingual (German default, English toggle), driven by CSS-based language visibility.
 - NFR-01: No build step. The site deploys by pushing static files to GitHub Pages. Acceptance: no `package.json`, no bundler, no transpilation step in the repository.
 - NFR-02: Baseline accessibility: focus-visible outlines on interactive elements, `role="img"` and `aria-label` on canvas elements, keyboard-reachable detail panel, `prefers-reduced-motion` respected.
@@ -41,11 +41,11 @@ Limits. Genesis (the intro step) reuses the timeline layout rather than a dedica
 
 Purpose. Free exploration of the dataset after the guided narrative.
 
-Data basis. Same item set, independently filtered by year range and pillar.
+Data basis. Same item set, independently filtered by year range, pillar, type, person, and search term.
 
-Interaction. Layout buttons (cloud, timeline, clusters, network, map), sliders, click-to-detail.
+Interaction. Layout buttons (cloud, timeline, clusters, network, map), a debounced diacritic-insensitive search field over titles and creator names, a type facet over the four shape categories, year sliders, pillar buttons, a person filter set by clicking a person node in the network layout (shown as a removable chip), and click-to-detail. The full state serializes into `location.hash` (ADR-008), so a filtered, selected view survives reload via its URL; the detail panel offers a copy-link button for that deep link.
 
-Limits. No text search, no URL-addressable state; see the redesign decision below.
+Limits. The detail panel is a focusable side panel rather than a real dialog with focus trap; no non-canvas data alternative exists; render loops do not yet pause when idle (all M8).
 
 ## Decisions
 
@@ -119,6 +119,16 @@ Rationale. The person graph becomes legible after a plain threshold and carries 
 
 Effect. M5 implements one person-graph semantics shared by story and Explorer, and every drawn edge connects two visible person nodes. Items stay reachable on demand through the person node, where the detail panel lists a person's items and hover highlights the ego-network. The excluded multi-editor volumes stay present in every other view (timeline, clusters, map, Explorer item lists); only their spurious co-authorship edges are dropped. The supporting figures are reproducible via `scripts/analyze_network.py`.
 
+### ADR-008 URL-addressable Explorer state
+
+Context. The Explorer had no shareable state; a filtered, selected view was lost on reload (specification §3, milestone M7). Options were the hash fragment against query-string routing, and replaceState against pushState for updates.
+
+Decision. Serialize the Explorer state into `location.hash` in the form `#explorer?layout=&pillar=&type=&q=&person=&ymin=&ymax=&item=`, writing only non-default parameters. Filter, layout, search, and person changes update the hash via `history.replaceState`, so slider drags and keystrokes do not flood the history; opening an item detail uses `history.pushState`, so the browser Back button closes the panel, and a `popstate` listener re-applies the hash. A hash present on page load activates the Explorer directly, scrolls the section into view, and restores the serialized state. Parameters are validated against the known layout, pillar, and type vocabularies and the year range is clamped, so a hand-edited hash cannot break the view. The search and the person, type, pillar, and year filters all reduce the particle set, consistent with the Explorer's pre-M7 behaviour where year and pillar already removed non-matching items; the story's dim-in-place pattern stays specific to the scrollytelling pillar filter (FR-02). The language stays in `localStorage` and out of the URL.
+
+Rationale. The hash needs no server cooperation on GitHub Pages and keeps deep links copy-pasteable. One history entry per opened item matches the user expectation that Back undoes the last navigation-sized action, while filter tuning is one continuous gesture. Reducing the set keeps the Explorer layouts honest; a beeswarm or person graph over dimmed-but-present items would still shape itself around invisible data.
+
+Effect. A filtered, selected Explorer state survives reload via its URL (M7 exit condition). Item detail links render only when `item.url` exists, since the private Zotero group has no public item page; a copy-link button in the detail panel copies the hash deep link instead. Clicking a person node in the Explorer network sets the person filter and shows a removable chip; typing a name into the search reaches the same items through creator matching.
+
 ## Static data pipeline (implemented 2026-07-10)
 
 Context. Until this change, `src/data.js` fetched the Zotero group library live on every visit, with a hardcoded API key (`API_KEY` constant) as the only means of reading the private group; `scripts/geocode.py` held the same key for its offline geocoding run. The group is private and returns HTTP 403 without a key (verified). The underlying dataset is frozen (last change 2024-05), so a live fetch bought no freshness. The live fetch also cost load time on every visit and made the project unforkable without first obtaining a working key.
@@ -148,6 +158,8 @@ Status. Implemented as the `aggregate` step (M6). It draws a zero-baseline stack
 ### 3. Explorer and robustness
 
 Free-text search, type and person filters, URL-addressable filter state, a detail panel implemented as a proper dialog (Escape to close, focus trap), a screen-reader-accessible data alternative to the canvas views, and pausing the `requestAnimationFrame` loop once particle motion has converged or the tab is hidden (`visibilitychange`).
+
+Status. Search, the type and person facets, and the URL state are implemented (M7, ADR-008); detail links render only when the item carries a resolving URL, with a copy-link button for the hash deep link. The dialog semantics, the non-canvas data alternative, and the render-loop discipline remain open as M8 in [plan](plan.md).
 
 ### 4. Explicitly excluded
 

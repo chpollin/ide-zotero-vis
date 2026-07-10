@@ -1,6 +1,24 @@
 /**
  * IDE Data Story - Interactive Explorer
- * Post-scrollytelling exploration mode with filters and detail panel.
+ * Post-scrollytelling exploration mode with search, facet filters, a detail
+ * panel, and URL-addressable state (M7).
+ *
+ * URL state. The Explorer serializes its state into location.hash as
+ * `#explorer?layout=&pillar=&type=&q=&person=&ymin=&ymax=&item=`. Only
+ * non-default parameters are written. Filter, layout, search, and person
+ * changes use history.replaceState (no history spam); opening an item detail
+ * uses pushState so the browser Back button closes the panel. A `popstate`
+ * listener re-applies the hash, and a hash present on load activates the
+ * Explorer and restores the state, so a filtered, selected view survives reload
+ * via its URL.
+ *
+ * Filter model. The year, pillar, type, person, and search filters all reduce
+ * the particle set (they rebuild it from getFilteredItems), consistent with the
+ * pre-M7 Explorer behaviour where year and pillar already removed non-matching
+ * items rather than dimming them. Search matches item titles and creator names
+ * diacritic-insensitively (NFD normalization), so typing a person's name is the
+ * search-integrated route to a person filter; clicking a person node in the
+ * network layout is the explicit route and shows a removable filter chip.
  */
 
 (function () {
@@ -22,7 +40,14 @@
   let personAdjacency = {};
   let personLabels = [];
   let hoveredPerson = null;
-  const activeFilters = { yearMin: 2008, yearMax: 2024, pillar: 'all' };
+  const activeFilters = {
+    yearMin: 2008, yearMax: 2024, pillar: 'all',
+    types: [], q: '', person: null
+  };
+  let selectedItemId = null;   // reflected as `item` in the hash
+  let pendingItemId = null;    // item to open once the canvas is built (deep link)
+  let restoring = false;       // guards writeHash against re-entrant restores
+  let searchDebounce = null;
 
   // ─── Constants ──────────────────────────────────────
   const EXPLORER_STAGGER = 8;
@@ -30,6 +55,11 @@
   const EXPLORER_INITIAL_JITTER = 100;
   const HOVER_RADIUS_BOOST = 3;
   const TOOLTIP_MAX_WIDTH = 300;
+  const YEAR_MIN = 2008, YEAR_MAX = 2024;
+  const SEARCH_DEBOUNCE_MS = 180;
+  const VALID_LAYOUTS = ['cloud', 'timeline', 'clusters', 'network', 'map'];
+  const VALID_TYPES = ['square', 'circle', 'diamond', 'triangle'];
+  const VALID_PILLARS = ['all', 'Schools', 'RIDE', 'SIDE', 'Events'];
 
   // ─── Initialization ──────────────────────────────
 
@@ -39,12 +69,34 @@
     document.addEventListener('explorer-activate', activate);
     document.addEventListener('explorer-deactivate', deactivate);
 
+    setupSearch();
+    setupTypeFilter();
     setupFilters();
     setupLayoutButtons();
     setupDetailPanel();
+
+    window.addEventListener('popstate', function () {
+      if (!isActive) return;
+      restoreFromHash();
+    });
+
+    // Deep link: a `#explorer` hash on load activates the Explorer and restores
+    // the serialized state, scrolling the section into view.
+    const parsed = readHash();
+    if (parsed) {
+      applyParsedState(parsed);
+      // The hash already holds the intended state, so suppress writeHash during
+      // this initial build to avoid pushing a duplicate history entry.
+      restoring = true;
+      activate();
+      restoring = false;
+      const section = document.getElementById('explorer-section');
+      if (section) section.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
   }
 
   function activate() {
+    if (isActive) return; // idempotent: scroll re-entry must not stack loops
     isActive = true;
     const section = document.getElementById('explorer-section');
     if (section) section.classList.remove('hidden');
@@ -57,13 +109,20 @@
     tooltipEl = document.getElementById('explorer-tooltip');
 
     resizeExplorer();
+    syncControlsFromState();
     createExplorerParticles();
-    applyExplorerLayout('cloud');
+    applyExplorerLayout(currentLayout);
     requestAnimationFrame(renderExplorer);
 
     explorerCanvas.addEventListener('mousemove', onMouseMove);
     explorerCanvas.addEventListener('mouseleave', onMouseLeave);
     explorerCanvas.addEventListener('click', onClick);
+
+    if (pendingItemId) {
+      const it = allItems.find(function (i) { return i.id === pendingItemId; });
+      pendingItemId = null;
+      if (it) showDetail(it);
+    }
   }
 
   function deactivate() {
@@ -160,12 +219,13 @@
     }
 
     updateItemCount();
+    writeHash(false);
   }
 
-  // Shared person-graph semantics (ADR-007). The Explorer's year and pillar
-  // filters act on persons through their items: the graph is computed over the
-  // filtered item set, so a person appears only when it has enough items in the
-  // filter window, and edges follow.
+  // Shared person-graph semantics (ADR-007). The Explorer's filters act on
+  // persons through their items: the graph is computed over the filtered item
+  // set, so a person appears only when it has enough items in the filter window,
+  // and edges follow.
   function computeExplorerPersonGraph() {
     const items = getFilteredItems();
     const graph = window.IDEGraph.computePersonGraph(items);
@@ -184,7 +244,7 @@
     var el = document.getElementById('explorer-item-count');
     if (!el) return;
     var lang = (window.IDENarrative && window.IDENarrative.getLanguage()) || 'de';
-    var shown = explorerParticles.length;
+    var shown = getFilteredItems().length;
     var total = allItems.length;
     el.textContent = lang === 'de'
       ? shown + ' von ' + total + ' Items'
@@ -193,10 +253,25 @@
 
   // ─── Filters ──────────────────────────────────────
 
+  // Diacritic-insensitive fold: NFD decomposition then strip combining marks.
+  function fold(s) {
+    return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  }
+
+  function matchesSearch(item, needle) {
+    if (!needle) return true;
+    if (fold(item.title).indexOf(needle) !== -1) return true;
+    return item.creators.some(function (c) { return fold(c).indexOf(needle) !== -1; });
+  }
+
   function getFilteredItems() {
+    const needle = fold(activeFilters.q);
     return allItems.filter(item => {
       if (item.year && (item.year < activeFilters.yearMin || item.year > activeFilters.yearMax)) return false;
       if (activeFilters.pillar !== 'all' && item.pillar !== activeFilters.pillar) return false;
+      if (activeFilters.types.length && activeFilters.types.indexOf(item.shape) === -1) return false;
+      if (activeFilters.person && item.creators.indexOf(activeFilters.person) === -1) return false;
+      if (!matchesSearch(item, needle)) return false;
       return true;
     });
   }
@@ -204,6 +279,43 @@
   function applyFilters() {
     createExplorerParticles();
     applyExplorerLayout(currentLayout);
+    updateChips();
+  }
+
+  function setupSearch() {
+    const input = document.getElementById('explorer-search');
+    if (!input) return;
+    updateSearchPlaceholder();
+    input.addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => {
+        activeFilters.q = input.value.trim();
+        if (isActive) applyFilters();
+      }, SEARCH_DEBOUNCE_MS);
+    });
+    // The placeholder is language-dependent; refresh it on the language toggle.
+    const toggle = document.getElementById('lang-toggle');
+    if (toggle) toggle.addEventListener('click', () => setTimeout(updateSearchPlaceholder, 0));
+  }
+
+  function updateSearchPlaceholder() {
+    const input = document.getElementById('explorer-search');
+    if (!input) return;
+    const lang = (window.IDENarrative && window.IDENarrative.getLanguage()) || 'de';
+    input.placeholder = lang === 'de' ? 'Titel oder Person suchen…' : 'Search title or person…';
+  }
+
+  function setupTypeFilter() {
+    document.querySelectorAll('.type-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.type;
+        const idx = activeFilters.types.indexOf(t);
+        if (idx === -1) activeFilters.types.push(t);
+        else activeFilters.types.splice(idx, 1);
+        btn.classList.toggle('active', activeFilters.types.indexOf(t) !== -1);
+        if (isActive) applyFilters();
+      });
+    });
   }
 
   function setupFilters() {
@@ -219,7 +331,7 @@
           activeFilters.yearMax = activeFilters.yearMin;
           maxSlider.value = minSlider.value;
         }
-        if (yearLabel) yearLabel.textContent = `${activeFilters.yearMin} \u2013 ${activeFilters.yearMax}`;
+        if (yearLabel) yearLabel.textContent = `${activeFilters.yearMin} – ${activeFilters.yearMax}`;
         if (isActive) applyFilters();
       };
       minSlider.addEventListener('input', updateYears);
@@ -244,15 +356,181 @@
     });
   }
 
+  // ─── Active-filter chips ──────────────────────────
+  // Only the person filter carries a visible chip; it has no dedicated toolbar
+  // control, so the chip is the only place to see and clear it.
+  function updateChips() {
+    const box = document.getElementById('explorer-chips');
+    if (!box) return;
+    box.innerHTML = '';
+    if (activeFilters.person) {
+      const lang = (window.IDENarrative && window.IDENarrative.getLanguage()) || 'de';
+      const chip = document.createElement('span');
+      chip.className = 'filter-chip';
+      const label = document.createElement('span');
+      label.className = 'filter-chip-label';
+      label.textContent = (lang === 'de' ? 'Person: ' : 'Person: ') + activeFilters.person;
+      const close = document.createElement('button');
+      close.className = 'filter-chip-close';
+      close.type = 'button';
+      close.setAttribute('aria-label', lang === 'de' ? 'Personen-Filter entfernen' : 'Remove person filter');
+      close.innerHTML = '&times;';
+      close.addEventListener('click', () => {
+        activeFilters.person = null;
+        if (isActive) applyFilters();
+      });
+      chip.appendChild(label);
+      chip.appendChild(close);
+      box.appendChild(chip);
+    }
+  }
+
+  // ─── URL state ────────────────────────────────────
+
+  function writeHash(push) {
+    if (restoring) return;
+    const params = new URLSearchParams();
+    if (currentLayout !== 'cloud') params.set('layout', currentLayout);
+    if (activeFilters.pillar !== 'all') params.set('pillar', activeFilters.pillar);
+    if (activeFilters.types.length) params.set('type', activeFilters.types.join(','));
+    if (activeFilters.q) params.set('q', activeFilters.q);
+    if (activeFilters.person) params.set('person', activeFilters.person);
+    if (activeFilters.yearMin !== YEAR_MIN) params.set('ymin', String(activeFilters.yearMin));
+    if (activeFilters.yearMax !== YEAR_MAX) params.set('ymax', String(activeFilters.yearMax));
+    if (selectedItemId) params.set('item', selectedItemId);
+    const qs = params.toString();
+    const url = '#explorer' + (qs ? '?' + qs : '');
+    if (push) history.pushState(null, '', url);
+    else history.replaceState(null, '', url);
+  }
+
+  function readHash() {
+    const hash = location.hash || '';
+    if (hash.indexOf('#explorer') !== 0) return null;
+    const qi = hash.indexOf('?');
+    const params = new URLSearchParams(qi === -1 ? '' : hash.slice(qi + 1));
+    return params;
+  }
+
+  // Apply a parsed URLSearchParams into the filter/layout/selection state,
+  // clamping to the known-valid vocabularies so a hand-edited hash cannot break
+  // the view.
+  function applyParsedState(params) {
+    const layout = params.get('layout');
+    currentLayout = VALID_LAYOUTS.indexOf(layout) !== -1 ? layout : 'cloud';
+
+    const pillar = params.get('pillar');
+    activeFilters.pillar = VALID_PILLARS.indexOf(pillar) !== -1 ? pillar : 'all';
+
+    const type = params.get('type');
+    activeFilters.types = type
+      ? type.split(',').filter(function (t) { return VALID_TYPES.indexOf(t) !== -1; })
+      : [];
+
+    activeFilters.q = params.get('q') || '';
+    activeFilters.person = params.get('person') || null;
+
+    const ymin = parseInt(params.get('ymin'), 10);
+    const ymax = parseInt(params.get('ymax'), 10);
+    activeFilters.yearMin = isNaN(ymin) ? YEAR_MIN : Math.max(YEAR_MIN, Math.min(YEAR_MAX, ymin));
+    activeFilters.yearMax = isNaN(ymax) ? YEAR_MAX : Math.max(YEAR_MIN, Math.min(YEAR_MAX, ymax));
+    if (activeFilters.yearMin > activeFilters.yearMax) activeFilters.yearMax = activeFilters.yearMin;
+
+    const item = params.get('item');
+    pendingItemId = item || null;
+  }
+
+  // popstate / Back-button path: re-read the hash and re-apply, including
+  // opening or closing the detail panel to match the `item` parameter.
+  function restoreFromHash() {
+    const params = readHash();
+    restoring = true;
+    if (!params) {
+      restoring = false;
+      hideDetail();
+      return;
+    }
+    applyParsedState(params);
+    syncControlsFromState();
+    createExplorerParticles();
+    applyExplorerLayout(currentLayout);
+    updateChips();
+    restoring = false;
+
+    const wantItem = pendingItemId;
+    pendingItemId = null;
+    if (wantItem) {
+      const it = allItems.find(function (i) { return i.id === wantItem; });
+      if (it && it.id !== selectedItemId) { restoring = true; showDetail(it); restoring = false; }
+      else if (it) { selectedItemId = it.id; }
+    } else if (selectedItemId) {
+      selectedItemId = null;
+      hideDetailUi();
+    }
+  }
+
+  // Reflect the current state into the toolbar controls (used on activate and on
+  // restore), without firing their change handlers.
+  function syncControlsFromState() {
+    const search = document.getElementById('explorer-search');
+    if (search) search.value = activeFilters.q;
+
+    document.querySelectorAll('.type-btn').forEach(function (btn) {
+      btn.classList.toggle('active', activeFilters.types.indexOf(btn.dataset.type) !== -1);
+    });
+
+    document.querySelectorAll('.pillar-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.pillar === activeFilters.pillar);
+    });
+
+    document.querySelectorAll('.layout-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.layout === currentLayout);
+    });
+
+    const minSlider = document.getElementById('year-min');
+    const maxSlider = document.getElementById('year-max');
+    const yearLabel = document.getElementById('year-label');
+    if (minSlider) minSlider.value = String(activeFilters.yearMin);
+    if (maxSlider) maxSlider.value = String(activeFilters.yearMax);
+    if (yearLabel) yearLabel.textContent = activeFilters.yearMin + ' – ' + activeFilters.yearMax;
+
+    updateChips();
+  }
+
   // ─── Detail Panel ─────────────────────────────────
 
   function setupDetailPanel() {
     const closeBtn = document.getElementById('detail-close');
     if (closeBtn) closeBtn.addEventListener('click', hideDetail);
 
+    const copyBtn = document.getElementById('detail-copy');
+    if (copyBtn) copyBtn.addEventListener('click', copyDeepLink);
+
     document.addEventListener('particle-click', e => {
       showDetail(e.detail);
     });
+  }
+
+  function copyDeepLink() {
+    const btn = document.getElementById('detail-copy');
+    const link = location.href;
+    const done = () => {
+      if (!btn) return;
+      btn.classList.add('copied');
+      setTimeout(() => btn.classList.remove('copied'), 1400);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done).catch(done);
+    } else {
+      // Fallback for non-secure contexts without the async clipboard API.
+      const ta = document.createElement('textarea');
+      ta.value = link;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* no-op */ }
+      document.body.removeChild(ta);
+      done();
+    }
   }
 
   function showDetail(item) {
@@ -299,6 +577,9 @@
     panel.classList.remove('hidden');
     panel.classList.add('visible');
     panel.focus();
+
+    selectedItemId = item.id;
+    writeHash(true);
   }
 
   // Person detail: a person node opens the panel with the person's item list.
@@ -352,6 +633,14 @@
   }
 
   function hideDetail() {
+    hideDetailUi();
+    if (selectedItemId) {
+      selectedItemId = null;
+      writeHash(false);
+    }
+  }
+
+  function hideDetailUi() {
     const panel = document.getElementById('detail-panel');
     if (panel) {
       panel.classList.remove('visible');
@@ -415,7 +704,13 @@
 
   function onClick() {
     if (currentLayout === 'network') {
-      if (hoveredPerson) showPersonDetail(hoveredPerson);
+      // A person node both opens its detail (M5) and sets the person filter
+      // (M7), so the network is the explicit entry point to the person facet.
+      if (hoveredPerson) {
+        showPersonDetail(hoveredPerson);
+        activeFilters.person = hoveredPerson.id;
+        applyFilters();
+      }
       return;
     }
     if (hoveredParticle) showDetail(hoveredParticle.data);

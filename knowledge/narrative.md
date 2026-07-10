@@ -82,7 +82,9 @@ All labels render bilingually (DE/EN) via `IDENarrative.getLanguage()`.
 
 ## Explorer activation
 
-The `explorer` step fires a `explorer-activate` custom event on step enter, revealing `#explorer-section`. Scrolling back up past the step fires `explorer-deactivate`. The Explorer then runs independently of the scroll sequence until deactivated.
+The `explorer` step fires a `explorer-activate` custom event on step enter, revealing `#explorer-section`. Scrolling back up past the step fires `explorer-deactivate`. The Explorer then runs independently of the scroll sequence until deactivated. A `#explorer` hash on page load is the second entry route (M7, ADR-008 in [specification](specification.md)); it activates the Explorer directly, scrolls the section into view, and restores the serialized layout, filters, search term, and item selection, so a shared deep link lands on the exact view instead of the story's start.
+
+Inside the Explorer, a debounced search field matches titles and creator names diacritic-insensitively, a type facet filters on the four shape categories with the legend glyphs, and clicking a person node in the network layout both opens the person's detail panel and sets a person filter, shown as a chip with a remove control. Search and every filter reduce the shown item set; the dim-in-place behaviour stays specific to the story's pillar filter.
 
 ## Related
 
