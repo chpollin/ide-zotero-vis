@@ -54,7 +54,14 @@ Optional: Run `python scripts/geocode.py` to enrich geographic data via Wikidata
 │   └── geocode.py          # Wikidata SPARQL geocoding (optional)
 ├── data/
 │   └── geo-enriched.json   # Output of geocode.py (not committed)
-└── knowledge/              # Development knowledge vault
+└── knowledge/              # Development knowledge base
+    ├── INDEX.md            # Navigation + glossary
+    ├── data.md             # Zotero data model, pillar mapping, geo resolution
+    ├── specification.md    # Requirements, decisions, planned changes
+    ├── architecture.md     # Modules, load order, rendering, scroll mechanics
+    ├── narrative.md        # 6-step scroll narrative, layout mapping
+    ├── design.md            # Colour tokens, typography, shape encoding
+    └── journal.md           # Development history
 ```
 
 ## Data Source
