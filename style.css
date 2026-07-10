@@ -291,6 +291,12 @@ html[lang="en"] .lang-de {
   padding: 3px;
   border: 1px solid rgba(0,0,0,0.12);
 }
+/* Hidden on the network step: the person graph has no pillar dimension. */
+#scrolly-filter.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-fast, 150ms);
+}
 .sf-btn {
   font-family: var(--font-mono);
   font-size: 0.58rem;
@@ -909,6 +915,35 @@ html[lang="en"] .lang-de {
   padding: 0.15rem 0.5rem;
   margin: 0.15rem;
   font-size: 0.75rem;
+}
+
+/* Person detail: list of a researcher's items */
+.person-item-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.person-item-list li { margin: 0; }
+.person-item-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.person-item-link:hover { color: var(--text-primary); }
+.person-item-year {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  margin-right: 0.4rem;
 }
 
 #detail-link a {

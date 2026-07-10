@@ -29,8 +29,6 @@
     webpage:         { de: 'Webseite',               en: 'Webpage' }
   };
 
-  const NETWORK_MARGIN = 80;
-
   const MAP_CENTER = [10.5, 50.5];
   const MAP_SCALE_RATIO = 2.5;
   const MAP_PLACE_SPREAD = 10;
@@ -335,40 +333,6 @@
     };
   }
 
-  // ─── Network (uses precomputed positions) ──────────
-
-  function network(ps, w, h, opts) {
-    const positions = opts && opts.networkPositions;
-    if (!positions) return;
-
-    const allPos = Object.values(positions);
-    const xExtent = d3.extent(allPos, d => d.rawX);
-    const yExtent = d3.extent(allPos, d => d.rawY);
-
-    const scaleX = d3.scaleLinear().domain(xExtent).range([NETWORK_MARGIN, w - NETWORK_MARGIN]);
-    const scaleY = d3.scaleLinear().domain(yExtent).range([NETWORK_MARGIN, h - NETWORK_MARGIN]);
-
-    for (const id of Object.keys(positions)) {
-      const pos = positions[id];
-      pos.x = scaleX(pos.rawX);
-      pos.y = scaleY(pos.rawY);
-    }
-
-    for (const p of ps) {
-      const pos = positions[p.id];
-      if (pos) {
-        p.targetX = pos.x;
-        p.targetY = pos.y;
-        p.targetOpacity = 1;
-        p.baseRadius = p.data.radius;
-      } else {
-        p.targetX = w / 2 + (Math.random() - 0.5) * 100;
-        p.targetY = h * 0.9;
-        p.targetOpacity = 0.2;
-      }
-    }
-  }
-
   // ─── Map (d3.geoMercator projection) ──────────────
 
   function map(ps, w, h) {
@@ -450,6 +414,6 @@
 
   // ─── Export ────────────────────────────────────────
 
-  window.IDELayouts = { cloud, timeline, clusters, network, map, TYPE_LABELS };
+  window.IDELayouts = { cloud, timeline, clusters, map, TYPE_LABELS };
 
 })();

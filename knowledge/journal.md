@@ -91,6 +91,14 @@ Course. `scripts/analyze_network.py` measured the co-authorship structure of the
 
 Outcome. Person graph chosen over the item-item graph, with a ten-creator mega-clique cap plus a two-item person threshold yielding 65 nodes in one connected component; M5 implements this shared semantics.
 
+### 2026-07-10 Network rebuild (M5)
+
+Goal. Implement one person-graph semantics for the story network step and the Explorer, so every drawn line connects two visible marks, milestone M5 in [plan](plan.md).
+
+Course. A new shared module `src/graph.js` (`window.IDEGraph`) owns the ADR-007 co-authorship computation, a deterministic force layout seeded by a degree-ordered phyllotaxis, and the canvas rendering of nodes, edges, and labels with greedy collision avoidance and ego-network hover. `particles.js` and `explorer.js` both consume it; the retired bipartite item-creator graph, the item-item Explorer graph, and the `network` layout function in `layouts.js` were removed. The story hides the pillar filter on the network step (persons carry no pillar); the Explorer instead recomputes the graph over its filtered items, so pillar and year filters reshape the person graph through item membership. The Explorer person node opens a detail panel listing the researcher's items.
+
+Outcome. 65 person nodes in one component at the ADR-007 defaults, verified by `test/network.test.js` (node count, single component, no edge to an invisible node, filtered subset stays coherent). Playwright against the running site confirmed the person hover tooltip and ego-network highlight, the hidden filter on the network step, the Explorer network under a pillar filter, and a clean console; genesis and timeline regressed cleanly.
+
 ## Design inspiration (archived)
 
 Reference material behind the original visual concept, preserved because it no longer changes. The central principle is one dataset, many perspectives through particle transitions, with shape encoding the publication type throughout. The Pudding informed the particle-rearrangement pattern and the no-build stack (ADR-001), NYT Graphics the geographic particle flight and scroll-synchronous reveal, Reuters Graphics an illustration hybrid that was not adopted, VOSviewer the co-authorship network idea, and Paper Machines a topic-clustering angle dropped for lack of systematic tagging.

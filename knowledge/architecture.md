@@ -33,8 +33,9 @@ No `package.json`, no `node_modules`, no build step. Everything loads via CDN; t
 | `src/data.js` | Fetches the pre-built `data/items.json`, shared frontend constants (pillar colours/labels, type shapes, core researchers) | `window.IDEData` |
 | `src/canvas-utils.js` | Shared canvas primitives: shape tracing, lerp interpolation, draw, hit-detection, tooltip content, base map rendering | `window.IDECanvasUtils` |
 | `src/annotations.js` | SVG annotation layer: axes, gridlines, labels | `window.IDEAnnotations` |
-| `src/layouts.js` | Five layout functions (cloud, timeline, clusters, network, map) | `window.IDELayouts` |
-| `src/particles.js` | Scrollytelling canvas engine, network layout precomputation, pillar filter | `window.IDEParticles` |
+| `src/layouts.js` | Four layout functions (cloud, timeline, clusters, map) | `window.IDELayouts` |
+| `src/graph.js` | Shared person graph (ADR-007): co-authorship computation, deterministic force layout, canvas rendering of nodes, edges, labels, tooltip content | `window.IDEGraph` |
+| `src/particles.js` | Scrollytelling canvas engine, person-graph network step, genesis growth, pillar filter | `window.IDEParticles` |
 | `src/scroll.js` | Scrollama step handling, layout dispatch, progress bar, scroll indicator | `window.IDEScroll` |
 | `src/narrative.js` | Bilingual (DE/EN) language switching | `window.IDENarrative` |
 | `src/explorer.js` | Interactive post-story mode: own canvas, filters, detail panel | `window.IDEExplorer` |
@@ -50,11 +51,12 @@ Each module is an IIFE (`(function () { 'use strict'; ... })()`) attaching its p
 5. `layouts.js` (layout functions, consumed by `particles.js` and `explorer.js`)
 6. `canvas-utils.js` (shared canvas utilities, including map rendering)
 7. `annotations.js` (SVG annotation layer)
-8. `particles.js` (requires `IDEData`, `IDELayouts`, `IDECanvasUtils`)
-9. `scroll.js` (requires `IDEParticles`)
-10. `narrative.js` (independent)
-11. `explorer.js` (requires `IDEData`, `IDELayouts`, `IDECanvasUtils`)
-12. Bootstrap `<script>` orchestrating initialization
+8. `graph.js` (person graph; requires `d3` and `IDEData.CORE_RESEARCHERS`, consumed by `particles.js` and `explorer.js`)
+9. `particles.js` (requires `IDEData`, `IDELayouts`, `IDECanvasUtils`, `IDEGraph`)
+10. `scroll.js` (requires `IDEParticles`)
+11. `narrative.js` (independent)
+12. `explorer.js` (requires `IDEData`, `IDELayouts`, `IDECanvasUtils`, `IDEGraph`)
+13. Bootstrap `<script>` orchestrating initialization
 
 A module that reads a `window.IDE*` global before that global's script has run will fail silently or throw; this ordering is the module system in the absence of a real one.
 
@@ -86,9 +88,11 @@ The side-by-side layout (25% text panel, 75% sticky canvas; ADR-004 in [specific
 
 `onStepEnter` applies the layout mapped to the entered step (`LAYOUT_MAP` in `src/scroll.js`, full mapping documented in [narrative](narrative.md)) and toggles the `.is-active` / `.is-exited` CSS classes that drive step opacity. `onStepExit` deactivates the Explorer when scrolling back up past its step. A fixed progress bar (`#progress-bar`) tracks scroll position relative to the `#scrolly` container via a `scroll` event listener; a bouncing scroll indicator is shown on the intro step and hidden elsewhere via a CSS `.visible` class toggle (not inline styles, to avoid a known flicker).
 
-## Network precomputation
+## Person graph (network step)
 
-The scrollytelling network layout precomputes a bipartite force simulation (item nodes and creator nodes, excluding the institutional "IDE" author) once via `precomputeNetworkLayout()`, running a fixed number of simulation ticks ahead of time rather than ticking live during scroll. Positions are cached and rescaled to canvas size per render. The Explorer runs an independent, item-to-item network (linked by shared creators) with its own simulation parameters.
+The story and the Explorer share one network semantics through `src/graph.js` (`window.IDEGraph`), fixed as ADR-007. `computePersonGraph(items)` builds a weighted person-person co-authorship graph over a given item set. The institutional "IDE" author is excluded, items with more than ten person-creators contribute no edges (so multi-editor volumes do not manufacture cliques), and the visible nodes are the persons with at least two items that keep an edge to another visible person. On the full data this yields 65 nodes in one connected component; passing a filtered subset (Explorer) induces the person graph of those items, so year and pillar filters act on persons through their items. The figures are reproducible via `scripts/analyze_network.py` and asserted by `test/network.test.js`.
+
+`runForceLayout` seeds node positions from a degree-ordered phyllotaxis spiral before running a fixed number of d3-force ticks, so no two nodes start coincident and the layout is deterministic for a given input. The layout is computed lazily on first entry into the network step (a resize invalidates it) rather than eagerly at init. `buildMarks` returns animatable marks that lerp into place through the shared `IDECanvasUtils.lerpParticles` pass; `drawEdges`, `drawNodes`, and `drawLabels` render the graph on canvas, with greedy label collision avoidance and ego-network highlighting on hover. Item particles stay present under the graph as faint author satellites, keeping the ADR-005 continuity without drawing a line to any invisible mark. The genesis step keeps its own item-item co-authorship fabric (`IDECanvasUtils.drawNetworkLines`), a separate codepath from the person graph.
 
 ## Genesis growth
 

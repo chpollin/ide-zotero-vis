@@ -37,5 +37,6 @@ Navigation hub for the knowledge base of the IDE Zotero Data Story, a scrollytel
 
 - **Pillar**: the grouping of Zotero collections into five buckets (Schools, RIDE, SIDE, Events, Varia), each with a colour and a bilingual label; see [data](data.md).
 - **Genesis**: the intro scroll step; a chronological growth on the timeline positions where scroll progress drives simulated time, items appear by date, and co-authorship hairlines grow with them (M2 in [plan](plan.md)).
+- **Person graph**: the shared network semantics (ADR-007, `window.IDEGraph`) for the story network step and the Explorer; nodes are researchers sized by publication count, edges are co-authorship weighted by shared items, with a creator cap and a two-item threshold yielding 65 nodes in one component on the full data.
 - **Explorer**: the interactive post-story mode with its own canvas, layout switcher, filters, and detail panel.
 - **Scrollytelling**: sticky visualization plus scroll-triggered narrative steps (Scrollama), distinct from the Explorer's free interaction.

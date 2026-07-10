@@ -38,7 +38,7 @@ There is no dedicated `genesis` layout function in `layouts.js`. The `intro` ste
 | 1 | `intro` | genesis (= timeline positions) | Chronological growth. Items appear as scroll progress advances simulated time from 2008, co-authorship hairlines grow with them, a ghost year label tracks simulated time. |
 | 2 | `timeline` | timeline | Pillar swim-lanes (Schools, SIDE, RIDE) via `d3.scaleBand`, SIDE in the middle lane. x encodes the true item date (`d3.scaleTime`); a deterministic beeswarm dodges items vertically inside the lane so same-date columns stay overlap-free. Secondary items (Events, Varia) sit in a dimmed strip above the axis. Undated items form a compact grid tray, bottom right. |
 | 3 | `pillars` | clusters | Five compact spiral clusters at fixed positions, one per pillar, each annotated with an item count and pillar label. No time axis. |
-| 4 | `network` | network | Bipartite force-directed graph (items and creators). The eight core researchers (`CORE_RESEARCHERS` in [data](data.md)) are shown at full opacity, the rest dimmed. Creator centroid labels via the SVG annotation layer. |
+| 4 | `network` | network | Weighted person graph (ADR-007). Each node is a researcher, node size encodes publication count, each edge is co-authorship weighted by shared items. The core researchers (`CORE_RESEARCHERS` in [data](data.md)) render as filled ink marks, the periphery as lighter hollow marks. Item particles dim to faint author satellites under the graph. Hover highlights a node's ego network and shows a tooltip (name, publication count, active span). Labels are placed greedily on canvas, avoiding overlap. |
 | 5 | `geography` | map | `d3.geoMercator`, centred on `[10.5, 50.5]`. TopoJSON base map of Europe. City labels for places with two or more items; items without coordinates form a horizontal row at the bottom. |
 | 6 | `explorer` | cloud | Activates `#explorer-section`: own canvas, layout buttons, year/pillar filters, detail panel. |
 
@@ -49,14 +49,16 @@ There is no dedicated `genesis` layout function in `layouts.js`. The `intro` ste
 | `cloud` | Phyllotaxis spiral (golden angle) |
 | `timeline` | x = date (`d3.scaleTime`), y = pillar band (`d3.scaleBand`) with a deterministic beeswarm dodge inside the lane |
 | `clusters` | Spiral around fixed pillar centres |
-| `network` | Precomputed force-simulation positions, rescaled to canvas |
+| `network` | Shared person graph (`window.IDEGraph`), deterministic force layout seeded by degree, computed lazily on step entry |
 | `map` | `d3.geoMercator` projection |
 
 Timeline x-position is strictly date-true. Every dated item sits at `x(date)` on the `d3.scaleTime`; there is no year binning and no rightward drift. A deterministic symmetric beeswarm (`beeswarmOffsets` in `src/layouts.js`) dodges items vertically inside their pillar lane, placing each at the y offset nearest the lane centre that clears all already-placed neighbours, so a lane never overlaps and the result depends only on the input order (items are sorted by date, then id). Dates in the source are often year-only, which produces tall same-date columns (about 36 SIDE items share 2011). SIDE therefore takes the middle lane so its columns extend into the adjacent lanes, which are empty on those dates, and the mark radius scales down per view so the tallest column fits the canvas height. Undated items move to a compact grid tray in the bottom-right, a quieter form than the earlier spiral.
 
 ## Pillar filter
 
-Filter buttons (`.sf-btn` in `#scrolly-filter`, positioned top-right of the sticky canvas): All, Lehre (Schools), Rezensionen (RIDE), Forschung (SIDE), Events. Non-matching particles dim to `targetOpacity: 0.08` at half radius; matching particles are unaffected. `resetPillarFilter()` runs on every layout change (`applyLayout()`), so a filter does not persist across steps. In the network layout, core-researcher highlighting takes precedence over the pillar filter and is not overridden by it. The Explorer carries an independent set of pillar filter buttons and its own year-range sliders.
+Filter buttons (`.sf-btn` in `#scrolly-filter`, positioned top-right of the sticky canvas): All, Lehre (Schools), Rezensionen (RIDE), Forschung (SIDE), Events. Non-matching particles dim to `targetOpacity: 0.08` at half radius; matching particles are unaffected. `resetPillarFilter()` runs on every layout change (`applyLayout()`), so a filter does not persist across steps.
+
+The person graph carries no pillar dimension, so the story hides the pillar filter on the network step (`toggleScrollyFilter(false)`, an `.is-hidden` class on `#scrolly-filter`) and shows it again on every other step. The Explorer resolves the same tension differently. It carries an independent set of pillar filter buttons and its own year-range sliders, and in its network layout the pillar and year filters act on persons through their items. The person graph is recomputed over the filtered item set, so a person appears only when it has enough items in the filter window and edges follow. This keeps one shared graph function while letting the exploratory view reshape the graph by pillar.
 
 ## Annotation dispatch
 
@@ -65,7 +67,7 @@ Filter buttons (`.sf-btn` in `#scrolly-filter`, positioned top-right of the stic
 | timeline | X-axis (biennial ticks), coloured pillar labels, vertical gridlines, "no date" label |
 | genesis | Same as timeline, plus a large faint mono year label tracking simulated time and co-authorship hairlines between visible items |
 | clusters | Large item count plus pillar name per cluster |
-| network | Surname labels at the centroid of each core researcher's items |
+| network | Person surname labels drawn on canvas by `window.IDEGraph`, greedily placed to avoid overlap; unplaced labels appear on hover |
 | map | City labels for places with two or more items, "no place" label |
 
 All labels render bilingually (DE/EN) via `IDENarrative.getLanguage()`.

@@ -15,8 +15,13 @@
   let width = 0, height = 0, dpr = 1;
   let hoveredParticle = null;
   let tooltipEl = null;
-  let explorerNetworkLinks = [];
-  let explorerNetworkPosMap = {};
+  // Person-graph (network layout) state, shared semantics via window.IDEGraph.
+  let personMarks = [];
+  let personMarkMap = {};
+  let personEdges = [];
+  let personAdjacency = {};
+  let personLabels = [];
+  let hoveredPerson = null;
   const activeFilters = { yearMin: 2008, yearMax: 2024, pillar: 'all' };
 
   // ─── Constants ──────────────────────────────────────
@@ -25,13 +30,6 @@
   const EXPLORER_INITIAL_JITTER = 100;
   const HOVER_RADIUS_BOOST = 3;
   const TOOLTIP_MAX_WIDTH = 300;
-  const EXPLORER_NETWORK_CONFIG = {
-    linkDistance: 30,
-    charge: -40,
-    ticks: 150,
-    collisionRadius: 8,
-    margin: 60
-  };
 
   // ─── Initialization ──────────────────────────────
 
@@ -117,21 +115,23 @@
     explorerCtx.clearRect(0, 0, width, height);
     const now = performance.now();
 
-    // Draw network lines when in network layout
-    if (currentLayout === 'network' && explorerNetworkLinks.length > 0) {
-      drawExplorerNetworkLines();
-    }
-
     window.IDECanvasUtils.lerpParticles(explorerParticles, now, { threshold: 0 });
     window.IDECanvasUtils.drawParticles(explorerCtx, explorerParticles);
 
-    requestAnimationFrame(renderExplorer);
-  }
+    // Person graph overlay (network layout): item particles are hidden and the
+    // shared person-graph marks are drawn instead.
+    if (currentLayout === 'network' && personMarks.length > 0) {
+      window.IDECanvasUtils.lerpParticles(personMarks, now, { threshold: 0.5 });
+      const hoverId = hoveredPerson ? hoveredPerson.id : null;
+      window.IDEGraph.drawEdges(explorerCtx, personEdges, personMarkMap, hoverId);
+      window.IDEGraph.drawNodes(explorerCtx, personMarks, hoverId, personAdjacency);
+      window.IDEGraph.drawLabels(explorerCtx, personLabels, personMarkMap, hoverId);
+      if (hoveredPerson && !hoveredPerson._labelPlaced) {
+        window.IDEGraph.drawHoverLabel(explorerCtx, hoveredPerson);
+      }
+    }
 
-  function drawExplorerNetworkLines() {
-    var pMap = {};
-    explorerParticles.forEach(function (p) { pMap[p.id] = p; });
-    window.IDECanvasUtils.drawNetworkLines(explorerCtx, explorerNetworkLinks, pMap, { opacity: 0.1 });
+    requestAnimationFrame(renderExplorer);
   }
 
   // ─── Layouts ──────────────────────────────────────
@@ -149,9 +149,12 @@
     });
 
     if (name === 'network') {
-      computeExplorerNetwork(explorerParticles, width, height);
+      computeExplorerPersonGraph();
+      // Hide item particles; the person marks carry the network layout.
+      explorerParticles.forEach(p => { p.targetOpacity = 0; });
     } else {
-      explorerNetworkLinks = [];
+      personMarks = [];
+      hoveredPerson = null;
       const fn = window.IDELayouts[name];
       if (fn) fn(explorerParticles, width, height);
     }
@@ -159,61 +162,20 @@
     updateItemCount();
   }
 
-  function computeExplorerNetwork(ps, w, h) {
-    const nodes = ps.map(p => ({ id: p.id, x: p.x, y: p.y }));
-    const links = [];
-
-    const creatorToItems = {};
-    ps.forEach(p => {
-      p.data.creators.forEach(c => {
-        if (c === 'IDE') return;
-        if (!creatorToItems[c]) creatorToItems[c] = [];
-        creatorToItems[c].push(p.id);
-      });
-    });
-
-    const seen = new Set();
-    Object.values(creatorToItems).forEach(items => {
-      for (let i = 0; i < items.length; i++) {
-        for (let j = i + 1; j < items.length; j++) {
-          const key = items[i] < items[j] ? `${items[i]}|${items[j]}` : `${items[j]}|${items[i]}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            links.push({ source: items[i], target: items[j] });
-          }
-        }
-      }
-    });
-
-    // Store links for rendering
-    explorerNetworkLinks = links.map(l => ({ source: l.source, target: l.target }));
-
-    const cfg = EXPLORER_NETWORK_CONFIG;
-    const sim = d3.forceSimulation(nodes)
-      .force('link', d3.forceLink(links).id(d => d.id).distance(cfg.linkDistance))
-      .force('charge', d3.forceManyBody().strength(cfg.charge))
-      .force('center', d3.forceCenter(w / 2, h / 2))
-      .force('collision', d3.forceCollide().radius(cfg.collisionRadius))
-      .stop();
-
-    for (let i = 0; i < cfg.ticks; i++) sim.tick();
-
-    const posMap = {};
-    nodes.forEach(n => { posMap[n.id] = { x: n.x, y: n.y }; });
-
-    const xs = nodes.map(n => n.x);
-    const ys = nodes.map(n => n.y);
-    const sx = d3.scaleLinear().domain(d3.extent(xs)).range([cfg.margin, w - cfg.margin]);
-    const sy = d3.scaleLinear().domain(d3.extent(ys)).range([cfg.margin, h - cfg.margin]);
-
-    ps.forEach(p => {
-      const pos = posMap[p.id];
-      if (pos) {
-        p.targetX = sx(pos.x);
-        p.targetY = sy(pos.y);
-      }
-      p.targetOpacity = 1;
-    });
+  // Shared person-graph semantics (ADR-007). The Explorer's year and pillar
+  // filters act on persons through their items: the graph is computed over the
+  // filtered item set, so a person appears only when it has enough items in the
+  // filter window, and edges follow.
+  function computeExplorerPersonGraph() {
+    const items = getFilteredItems();
+    const graph = window.IDEGraph.computePersonGraph(items);
+    const built = window.IDEGraph.buildMarks(graph, width, height, {});
+    personMarks = built.marks;
+    personMarkMap = built.markMap;
+    personEdges = built.edges;
+    personAdjacency = built.adjacency;
+    personLabels = window.IDEGraph.layoutLabels(explorerCtx, personMarks);
+    hoveredPerson = null;
   }
 
   // ─── Item Count ─────────────────────────────────────
@@ -339,6 +301,56 @@
     panel.focus();
   }
 
+  // Person detail: a person node opens the panel with the person's item list.
+  function showPersonDetail(mark) {
+    const panel = document.getElementById('detail-panel');
+    if (!panel) return;
+    const lang = window.IDENarrative ? window.IDENarrative.getLanguage() : 'de';
+
+    document.getElementById('detail-title').textContent = mark.id;
+
+    const count = mark.itemCount;
+    const span = mark.yearMin == null ? '' :
+      (mark.yearMin === mark.yearMax ? String(mark.yearMin) : mark.yearMin + '–' + mark.yearMax);
+    document.getElementById('detail-meta').innerHTML =
+      `<span class="meta-label">${lang === 'de' ? 'Publikationen' : 'Publications'}</span>` +
+      `<span class="meta-value">${count}</span>` +
+      (span ? `<span class="meta-label">${lang === 'de' ? 'Aktiv' : 'Active'}</span><span class="meta-value">${span}</span>` : '');
+
+    const abstractEl = document.getElementById('detail-abstract');
+    abstractEl.textContent = '';
+    abstractEl.style.display = 'none';
+
+    // List the person's items as clickable links to each item's detail.
+    const byId = {};
+    allItems.forEach(it => { byId[it.id] = it; });
+    const items = mark.items.map(id => byId[id]).filter(Boolean)
+      .sort((a, b) => (a.year || 0) - (b.year || 0));
+    const creatorsEl = document.getElementById('detail-creators');
+    creatorsEl.innerHTML =
+      `<span class="meta-label">${lang === 'de' ? 'Beiträge' : 'Items'}</span>` +
+      '<ul class="person-item-list">' +
+      items.map(it =>
+        `<li><button class="person-item-link" data-item-id="${it.id}">` +
+        `${it.year ? '<span class="person-item-year">' + it.year + '</span> ' : ''}${it.title}` +
+        '</button></li>'
+      ).join('') +
+      '</ul>';
+    creatorsEl.style.display = 'block';
+    creatorsEl.querySelectorAll('.person-item-link').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const it = byId[btn.dataset.itemId];
+        if (it) showDetail(it);
+      });
+    });
+
+    document.getElementById('detail-link').style.display = 'none';
+
+    panel.classList.remove('hidden');
+    panel.classList.add('visible');
+    panel.focus();
+  }
+
   function hideDetail() {
     const panel = document.getElementById('detail-panel');
     if (panel) {
@@ -354,6 +366,24 @@
     const rect = explorerCanvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
+
+    // Network layout: hover person nodes (ego-network highlight).
+    if (currentLayout === 'network' && personMarks.length > 0) {
+      const m = window.IDEGraph.markAt(personMarks, mx, my);
+      if (m !== hoveredPerson) {
+        hoveredPerson = m;
+        if (m) {
+          showPersonTooltip(e, m);
+          explorerCanvas.style.cursor = 'pointer';
+        } else {
+          hideTooltip();
+          explorerCanvas.style.cursor = 'default';
+        }
+      } else if (m) {
+        updateTooltipPosition(e);
+      }
+      return;
+    }
 
     const found = window.IDECanvasUtils.findHoveredParticle(explorerParticles, mx, my);
 
@@ -378,12 +408,24 @@
       hoveredParticle.baseRadius = hoveredParticle.data.radius;
       hoveredParticle = null;
     }
+    hoveredPerson = null;
     hideTooltip();
     if (explorerCanvas) explorerCanvas.style.cursor = 'default';
   }
 
   function onClick() {
+    if (currentLayout === 'network') {
+      if (hoveredPerson) showPersonDetail(hoveredPerson);
+      return;
+    }
     if (hoveredParticle) showDetail(hoveredParticle.data);
+  }
+
+  function showPersonTooltip(e, mark) {
+    if (!tooltipEl) return;
+    tooltipEl.innerHTML = window.IDEGraph.tooltipContent(mark);
+    tooltipEl.style.display = 'block';
+    updateTooltipPosition(e);
   }
 
   function showTooltip(e, p) {

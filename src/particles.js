@@ -9,12 +9,11 @@
   // ─── State ────────────────────────────────────────────
   let canvas, ctx;
   let particles = [];
+  let storyItems = [];
   let width = 0, height = 0;
   let dpr = 1;
   let currentLayout = 'cloud';
   let hoveredParticle = null;
-  let networkData = null;
-  let networkPositions = null;
   let particleMap = {};
   let overlayElements = [];
   let tooltipEl = null;
@@ -24,16 +23,19 @@
   let dateExtent = null;
   let reducedMotion = false;
 
+  // Person-graph (network step) state. Computed lazily on first network entry.
+  let personMarks = [];
+  let personMarkMap = {};
+  let personEdges = [];
+  let personAdjacency = {};
+  let personLabels = [];
+  let personLayoutReady = false;
+  let hoveredPerson = null;
+
   // ─── Constants ────────────────────────────────────────
   const PARTICLE_STAGGER = 12;
   const HOVER_RADIUS_BOOST = 3;
-  const NETWORK_SIM_CONFIG = {
-    linkDistance: 40,
-    linkStrength: 0.3,
-    charge: -120,
-    ticks: 200,
-    collisionRadius: 8
-  };
+  const NETWORK_GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
   // Genesis growth: item-item co-authorship edges kept only where two items
   // share at least this many creators. Weight 1 alone yields ~15k edges (a
   // hairball dominated by single common authors); weight >= 2 keeps ~4.3k
@@ -46,6 +48,7 @@
   function init(canvasEl, items) {
     canvas = canvasEl;
     ctx = canvas.getContext('2d');
+    storyItems = items;
     dpr = window.devicePixelRatio || 1;
     tooltipEl = document.getElementById('tooltip');
     reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -73,8 +76,6 @@
     particleMap = {};
     particles.forEach(p => { particleMap[p.id] = p; });
 
-    networkData = window.IDEData.buildCoAuthorshipLinks(items);
-    precomputeNetworkLayout();
     precomputeGenesis();
 
     // Preload map topology in background
@@ -110,6 +111,8 @@
   function onResize() {
     resize();
     window.IDECanvasUtils.invalidateMapCache();
+    // Person positions depend on canvas size; recompute on next network entry.
+    personLayoutReady = false;
     applyLayout(currentLayout, true);
   }
 
@@ -122,10 +125,7 @@
       window.IDECanvasUtils.drawBaseMap(ctx, mapProjection, width, height);
     }
 
-    if (currentLayout === 'network' && networkPositions) {
-      drawNetworkLines();
-    }
-
+    // Genesis item-item co-authorship fabric (unchanged M2 codepath).
     if (currentLayout === 'genesis' && genesisEdges) {
       window.IDECanvasUtils.drawNetworkLines(ctx, genesisEdges, particleMap, {
         opacity: GENESIS_LINE_OPACITY,
@@ -133,79 +133,72 @@
       });
     }
 
+    // Item particles: in the network step these lerp into faint satellites
+    // around their authors and read as a background layer under the person graph.
     window.IDECanvasUtils.lerpParticles(particles, now, { threshold: 0.5 });
     window.IDECanvasUtils.drawParticles(ctx, particles);
+
+    // Person graph overlay (network step): edges then nodes then labels, each
+    // line connecting two visible person marks.
+    if (currentLayout === 'network' && personLayoutReady) {
+      window.IDECanvasUtils.lerpParticles(personMarks, now, { threshold: 0.5 });
+      const hoverId = hoveredPerson ? hoveredPerson.id : null;
+      window.IDEGraph.drawEdges(ctx, personEdges, personMarkMap, hoverId);
+      window.IDEGraph.drawNodes(ctx, personMarks, hoverId, personAdjacency);
+      window.IDEGraph.drawLabels(ctx, personLabels, personMarkMap, hoverId);
+      if (hoveredPerson && !hoveredPerson._labelPlaced) {
+        window.IDEGraph.drawHoverLabel(ctx, hoveredPerson);
+      }
+    }
 
     requestAnimationFrame(render);
   }
 
-  function drawNetworkLines() {
-    if (!networkPositions || !networkData) return;
 
-    ctx.save();
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
+  // ─── Person Graph (network step) ───────────────────
+  // Shared person-graph semantics (ADR-007) via window.IDEGraph. The layout is
+  // computed once, lazily, on first entry into the network step and reused; a
+  // resize invalidates it so the next entry recomputes at the new size.
 
-    for (const link of networkData.links) {
-      const sourcePos = networkPositions[link.source];
-      const targetPos = networkPositions[link.target];
-      if (!sourcePos || !targetPos) continue;
-
-      ctx.moveTo(sourcePos.x, sourcePos.y);
-      ctx.lineTo(targetPos.x, targetPos.y);
-    }
-
-    ctx.stroke();
-    ctx.restore();
+  function ensurePersonLayout() {
+    if (personLayoutReady) return;
+    const graph = window.IDEGraph.computePersonGraph(storyItems);
+    const built = window.IDEGraph.buildMarks(graph, width, height, { instant: reducedMotion });
+    personMarks = built.marks;
+    personMarkMap = built.markMap;
+    personEdges = built.edges;
+    personAdjacency = built.adjacency;
+    personLabels = window.IDEGraph.layoutLabels(ctx, personMarks);
+    personLayoutReady = true;
   }
 
-
-  // ─── Network Precomputation ────────────────────────
-  function precomputeNetworkLayout() {
-    if (!networkData) return;
-
-    const itemNodes = particles.map(p => ({ id: p.id, type: 'item', fx: null, fy: null }));
-
-    const creatorNodesMap = {};
-    particles.forEach(p => {
-      p.data.creators.forEach(name => {
+  // Item particles become faint satellites of their visible authors, keeping the
+  // ADR-005 "same data points" continuity without drawing lines to them. Items
+  // whose authors are all below the visibility threshold settle into a dim band.
+  function positionNetworkSatellites() {
+    particles.forEach(function (p, idx) {
+      const authors = [];
+      p.data.creators.forEach(function (name) {
         if (name === 'IDE') return;
-        if (!creatorNodesMap[name]) {
-          creatorNodesMap[name] = { id: name, type: 'creator', itemCount: 0, fx: null, fy: null };
-        }
-        creatorNodesMap[name].itemCount++;
+        const m = personMarkMap[name];
+        if (m) authors.push(m);
       });
-    });
-
-    const allNodes = itemNodes.concat(Object.values(creatorNodesMap));
-
-    const links = [];
-    particles.forEach(p => {
-      p.data.creators.forEach(name => {
-        if (name === 'IDE') return;
-        links.push({ source: p.id, target: name });
-      });
-    });
-
-    const cfg = NETWORK_SIM_CONFIG;
-    const sim = d3.forceSimulation(allNodes)
-      .force('link', d3.forceLink(links).id(d => d.id).distance(cfg.linkDistance).strength(cfg.linkStrength))
-      .force('charge', d3.forceManyBody().strength(cfg.charge))
-      .force('center', d3.forceCenter(width / 2, height / 2))
-      .force('collision', d3.forceCollide().radius(cfg.collisionRadius))
-      .stop();
-
-    for (let i = 0; i < cfg.ticks; i++) sim.tick();
-
-    networkPositions = {};
-    allNodes.forEach(n => {
-      networkPositions[n.id] = {
-        rawX: n.x, rawY: n.y,
-        x: n.x, y: n.y,
-        type: n.type,
-        itemCount: n.itemCount || 0
-      };
+      if (authors.length) {
+        const ax = d3.mean(authors, function (a) { return a.targetX; });
+        const ay = d3.mean(authors, function (a) { return a.targetY; });
+        const theta = idx * NETWORK_GOLDEN_ANGLE;
+        const rr = 5 + (idx % 6);
+        p.targetX = ax + Math.cos(theta) * rr;
+        p.targetY = ay + Math.sin(theta) * rr;
+        p.targetOpacity = 0.12;
+        p.baseRadius = Math.max(1.5, p.data.radius * 0.32);
+      } else {
+        const span = Math.max(1, width - 80);
+        p.targetX = 40 + ((idx * 53) % span);
+        p.targetY = height - 26 + (idx % 3) * 5;
+        p.targetOpacity = 0.05;
+        p.baseRadius = 1.5;
+      }
     });
   }
 
@@ -225,10 +218,14 @@
 
     let layoutResult = null;
 
+    // The pillar filter has no meaning in the person graph (persons carry no
+    // pillar), so it is hidden on the network step and shown elsewhere.
+    toggleScrollyFilter(layoutName !== 'network');
+
     if (layoutName === 'network') {
-      if (!networkPositions) precomputeNetworkLayout();
-      layoutResult = window.IDELayouts.network(particles, width, height, { networkPositions });
-      applyNetworkHighlighting();
+      ensurePersonLayout();
+      positionNetworkSatellites();
+      hoveredPerson = null;
     } else if (layoutName === 'genesis') {
       // Genesis keeps the timeline positions; growth is expressed by revealing
       // items chronologically as scroll progress drives simulated time, with
@@ -354,8 +351,6 @@
       drawTimelineAnnotations(layoutResult);
     } else if (layoutName === 'clusters' && layoutResult && layoutResult.clusterPositions) {
       drawClusterAnnotations(layoutResult);
-    } else if (layoutName === 'network') {
-      drawNetworkAnnotations();
     } else if (layoutName === 'map' && layoutResult) {
       drawMapAnnotations(layoutResult);
     }
@@ -455,41 +450,6 @@
   }
 
 
-  function drawNetworkAnnotations() {
-    if (!networkPositions) return;
-    var coreResearchers = (window.IDEData && window.IDEData.CORE_RESEARCHERS) || [];
-    if (coreResearchers.length === 0) return;
-
-    // For each core researcher, compute centroid of their items
-    var creatorItems = {};
-    particles.forEach(function (p) {
-      p.data.creators.forEach(function (name) {
-        if (coreResearchers.indexOf(name) === -1) return;
-        if (!creatorItems[name]) creatorItems[name] = [];
-        creatorItems[name].push(p);
-      });
-    });
-
-    var labels = [];
-    Object.keys(creatorItems).forEach(function (name) {
-      var items = creatorItems[name];
-      var avgX = d3.mean(items, function (p) { return p.targetX; });
-      var avgY = d3.mean(items, function (p) { return p.targetY; });
-      // Use last name only for compact labels
-      var shortName = name.split(' ').pop();
-      labels.push({
-        text: shortName,
-        x: avgX,
-        y: avgY - 14,
-        anchor: 'middle',
-        className: 'annotation-label',
-        fontSize: '0.65rem',
-        color: 'rgba(0,0,0,0.5)'
-      });
-    });
-    window.IDEAnnotations.drawLabels(labels);
-  }
-
   function drawMapAnnotations(result) {
     if (!result || !result.projection) return;
 
@@ -531,25 +491,6 @@
     }
   }
 
-  // ─── Network Highlighting ──────────────────────────
-  function applyNetworkHighlighting() {
-    var coreResearchers = (window.IDEData && window.IDEData.CORE_RESEARCHERS) || [];
-    if (coreResearchers.length === 0) return;
-
-    particles.forEach(function (p) {
-      var isCore = p.data.creators.some(function (name) {
-        return coreResearchers.indexOf(name) !== -1;
-      });
-      if (isCore) {
-        p.targetOpacity = 1;
-        p.baseRadius = p.data.radius;
-      } else {
-        p.targetOpacity = 0.3;
-        p.baseRadius = p.data.radius * 0.6;
-      }
-    });
-  }
-
   // ─── Overlay Management ───────────────────────────
   function clearOverlays() {
     overlayElements.forEach(el => el.remove());
@@ -561,6 +502,25 @@
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
+
+    // Network step: hover person nodes (ego-network highlight), not the faint
+    // item satellites.
+    if (currentLayout === 'network' && personLayoutReady) {
+      const m = window.IDEGraph.markAt(personMarks, mx, my);
+      if (m !== hoveredPerson) {
+        hoveredPerson = m;
+        if (m) {
+          showPersonTooltip(e, m);
+          canvas.style.cursor = 'pointer';
+        } else {
+          hideTooltip();
+          canvas.style.cursor = 'default';
+        }
+      } else if (m) {
+        updateTooltipPosition(e);
+      }
+      return;
+    }
 
     const found = window.IDECanvasUtils.findHoveredParticle(particles, mx, my);
 
@@ -587,11 +547,14 @@
       hoveredParticle.baseRadius = hoveredParticle.data.radius;
       hoveredParticle = null;
     }
+    hoveredPerson = null;
     hideTooltip();
     canvas.style.cursor = 'default';
   }
 
   function onClick() {
+    // Network step is hover-only in the story; item click still opens a detail.
+    if (currentLayout === 'network') return;
     if (hoveredParticle) {
       document.dispatchEvent(new CustomEvent('particle-click', { detail: hoveredParticle.data }));
     }
@@ -601,6 +564,13 @@
   function showTooltip(e, p) {
     if (!tooltipEl) return;
     tooltipEl.innerHTML = window.IDECanvasUtils.createTooltipContent(p.data);
+    tooltipEl.style.display = 'block';
+    updateTooltipPosition(e);
+  }
+
+  function showPersonTooltip(e, mark) {
+    if (!tooltipEl) return;
+    tooltipEl.innerHTML = window.IDEGraph.tooltipContent(mark);
     tooltipEl.style.display = 'block';
     updateTooltipPosition(e);
   }
@@ -623,6 +593,11 @@
 
   // ─── Scrollytelling Pillar Filter ─────────────────
   let activePillarFilter = 'all';
+
+  function toggleScrollyFilter(show) {
+    const el = document.getElementById('scrolly-filter');
+    if (el) el.classList.toggle('is-hidden', !show);
+  }
 
   function setupScrollyFilter() {
     document.querySelectorAll('.sf-btn').forEach(function (btn) {
