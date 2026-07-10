@@ -1,43 +1,55 @@
 /* ============================================================
    IDE Data Story – Stylesheet
-   Light, editorial aesthetic matching ide-unistuttgart.de
+   Editopia 2026 design language: monochrome chrome, Inter plus
+   JetBrains Mono, hairline black borders, inversion on hover.
+   Data marks keep their categorical pillar colours; the canvas
+   stage stays off-white; axes and gridlines keep grey hairlines.
    ============================================================ */
 
 /* ---------- Design Tokens ---------- */
 :root {
-  /* Background – clean, geometric */
-  --bg: #ffffff;
-  --bg-warm: #f5f5f5;
-  --bg-canvas: #f5f5f3;
+  /* Typography families */
+  --font-sans: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Roboto Mono', 'Courier New', monospace;
+
+  /* Background – paper white plus Editopia off-white */
+  --bg: #FFFFFF;
+  --bg-warm: #F4F4F4;
+  --bg-canvas: #F4F4F4;
   --bg-glass: rgba(255, 255, 255, 0.92);
   --bg-glass-hover: rgba(255, 255, 255, 0.97);
 
-  /* Pillar colors – muted, editorial */
-  --color-schools: #b8860b;
+  /* Pillar colours – data encoding, contrast-tuned against #F4F4F4 */
+  --color-schools: #9A7209;
   --color-ride: #2a7a6f;
   --color-side: #a0522d;
-  --color-events: #5b7a8a;
-  --color-varia: #8d8d8d;
+  --color-events: #4F6F80;
+  --color-varia: #595959;
 
-  /* Text */
-  --text-primary: #1a1a1a;
-  --text-secondary: #4a4a4a;
+  /* Text – ink black, monochrome greys */
+  --text-primary: #000000;
+  --text-secondary: #4A4A4A;
   --text-dim: #999999;
-  --text-accent: #b8860b;
+  --text-info: #595959;
+  --text-accent: #000000;
 
   /* UI */
-  --accent: #1a1a1a;
-  --accent-hover: #444444;
+  --accent: #000000;
+  --accent-hover: #999999;
   --border: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.18);
+  --border-strong: #000000;
   --shadow-soft: 0 1px 4px rgba(0, 0, 0, 0.04);
   --shadow-strong: 0 2px 12px rgba(0, 0, 0, 0.06);
+
+  /* Radii – panels, buttons, tooltip; data marks stay crisp */
+  --radius: 8px;
+  --radius-lg: 12px;
 
   /* Spacing */
   --step-padding: 2.5rem 3rem;
 
   /* Animation */
-  --transition-fast: 0.2s ease;
+  --transition-fast: 150ms ease;
   --transition-medium: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 0.8s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -56,7 +68,7 @@ html {
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 400;
   background: var(--bg);
   color: var(--text-primary);
@@ -65,8 +77,9 @@ body {
 }
 
 h1, h2, h3 {
-  font-family: 'Merriweather', Georgia, serif;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--text-primary);
 }
@@ -124,10 +137,10 @@ html[lang="en"] .lang-de {
   z-index: 999;
   background: var(--bg);
   color: var(--text-dim);
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   padding: 0.4rem 0.8rem;
-  border-radius: 0;
-  font-family: 'Inter', sans-serif;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.15em;
@@ -161,7 +174,7 @@ html[lang="en"] .lang-de {
 }
 
 .loading-text {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -207,7 +220,7 @@ html[lang="en"] .lang-de {
 }
 
 #scroll-indicator .scroll-label {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -271,15 +284,15 @@ html[lang="en"] .lang-de {
   display: flex;
   gap: 2px;
   z-index: 10;
-  background: rgba(245,245,243,0.85);
+  background: rgba(244,244,244,0.85);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border-radius: 4px;
   padding: 3px;
-  border: 1px solid rgba(0,0,0,0.06);
+  border: 1px solid rgba(0,0,0,0.12);
 }
 .sf-btn {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.58rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -292,7 +305,10 @@ html[lang="en"] .lang-de {
   border-radius: 3px;
   transition: background 0.15s, color 0.15s;
 }
-.sf-btn:hover { background: rgba(0,0,0,0.05); }
+.sf-btn:hover:not(.active) {
+  background: var(--text-primary);
+  color: var(--bg);
+}
 .sf-btn.active {
   background: var(--text-primary);
   color: var(--bg);
@@ -318,12 +334,12 @@ html[lang="en"] .lang-de {
 .axis .tick line { stroke: rgba(0,0,0,0.1); }
 .axis .tick text {
   fill: rgba(0,0,0,0.35);
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.65rem;
 }
 .axis-y-label {
   fill: rgba(0,0,0,0.3);
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.6rem;
   font-weight: 500;
   text-transform: uppercase;
@@ -334,19 +350,21 @@ html[lang="en"] .lang-de {
   stroke-dasharray: 2,4;
 }
 .annotation-label {
-  fill: rgba(0,0,0,0.35);
-  font-family: 'Inter', sans-serif;
-  font-size: 0.7rem;
-  font-weight: 600;
+  fill: rgba(0,0,0,0.4);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 .annotation-label-lg {
   fill: rgba(0,0,0,0.25);
-  font-family: 'Merriweather', serif;
+  font-family: var(--font-mono);
   font-size: 1.8rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .annotation-label-pillar {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -359,18 +377,19 @@ html[lang="en"] .lang-de {
   background: var(--bg);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   padding: 0.5rem 0.8rem;
   font-size: 0.8rem;
   max-width: 300px;
   pointer-events: none;
   z-index: 100;
-  box-shadow: var(--shadow-strong);
   line-height: 1.4;
 }
 
 #tooltip .tooltip-type {
-  font-size: 0.65rem;
-  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-info);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-top: 0.2rem;
@@ -425,7 +444,7 @@ html[lang="en"] .lang-de {
 
 .step-kicker {
   display: block;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -460,7 +479,7 @@ html[lang="en"] .lang-de {
   margin-top: 1.5rem;
   padding-top: 1.2rem;
   border-top: 1px solid var(--border);
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--text-dim);
 }
@@ -472,9 +491,10 @@ html[lang="en"] .lang-de {
 }
 
 .step-stats .stat-number {
-  font-family: 'Merriweather', serif;
-  font-size: 1.6rem;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
@@ -541,7 +561,7 @@ html[lang="en"] .lang-de {
 }
 
 .legend-label {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -552,7 +572,7 @@ html[lang="en"] .lang-de {
 
 /* ---------- Step CTA (scroll hint) ---------- */
 .step-cta {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--text-dim);
   text-transform: uppercase;
@@ -569,7 +589,7 @@ html[lang="en"] .lang-de {
 /* ---------- Cluster Labels (overlaid on canvas) ---------- */
 .cluster-label {
   position: absolute;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -584,10 +604,10 @@ html[lang="en"] .lang-de {
 
 .cluster-label .cluster-count {
   display: block;
-  font-size: 2.4rem;
-  font-weight: 700;
-  font-family: 'Merriweather', serif;
-  letter-spacing: -0.02em;
+  font-size: 2.2rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
   color: var(--text-primary);
   margin-bottom: 0.15rem;
 }
@@ -617,7 +637,7 @@ html[lang="en"] .lang-de {
 
 #explorer-header h2 {
   font-size: 1.1rem;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -634,7 +654,7 @@ html[lang="en"] .lang-de {
   border: 1px solid var(--border);
   border-right: none;
   padding: 0.35rem 0.8rem;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -647,9 +667,10 @@ html[lang="en"] .lang-de {
   border-right: 1px solid var(--border);
 }
 
-.layout-btn:hover {
-  color: var(--text-primary);
-  background: var(--bg-warm);
+.layout-btn:hover:not(.active) {
+  color: var(--bg);
+  background: var(--text-primary);
+  border-color: var(--text-primary);
 }
 
 .layout-btn.active {
@@ -663,7 +684,7 @@ html[lang="en"] .lang-de {
 }
 
 .explorer-count {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 400;
   color: var(--text-dim);
@@ -686,11 +707,12 @@ html[lang="en"] .lang-de {
 }
 
 #year-filter label {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-dim);
+  color: var(--text-info);
   white-space: nowrap;
 }
 
@@ -710,7 +732,7 @@ html[lang="en"] .lang-de {
   border: 1px solid var(--border);
   border-right: none;
   padding: 0.3rem 0.7rem;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -745,7 +767,8 @@ html[lang="en"] .lang-de {
   min-height: 400px;
   overflow: hidden;
   background: var(--bg-canvas);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
 }
 
 #explorer-canvas {
@@ -760,12 +783,12 @@ html[lang="en"] .lang-de {
   background: var(--bg);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   padding: 0.5rem 0.8rem;
   font-size: 0.8rem;
   max-width: 300px;
   pointer-events: none;
   z-index: 100;
-  box-shadow: var(--shadow-strong);
 }
 
 /* ---------- Detail Panel ---------- */
@@ -827,10 +850,11 @@ html[lang="en"] .lang-de {
 }
 
 #detail-meta .meta-label {
-  font-weight: 600;
-  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text-info);
   text-transform: uppercase;
-  font-size: 0.65rem;
+  font-size: 0.6rem;
   letter-spacing: 0.1em;
   display: block;
   margin-top: 0.6rem;
@@ -843,10 +867,12 @@ html[lang="en"] .lang-de {
 .meta-pillar-badge {
   display: inline-block;
   padding: 0.15rem 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--badge-color) 12%, transparent);
   color: var(--badge-color);
   border: 1px solid color-mix(in srgb, var(--badge-color) 25%, transparent);
@@ -872,6 +898,7 @@ html[lang="en"] .lang-de {
   display: inline-block;
   background: var(--bg-warm);
   border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 0.15rem 0.5rem;
   margin: 0.15rem;
   font-size: 0.75rem;
@@ -879,12 +906,14 @@ html[lang="en"] .lang-de {
 
 #detail-link a {
   display: inline-block;
+  font-family: var(--font-mono);
   color: var(--text-primary);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   border: 1px solid var(--text-primary);
+  border-radius: var(--radius);
   text-decoration: none;
   padding: 0.4rem 1rem;
   transition: all var(--transition-fast);

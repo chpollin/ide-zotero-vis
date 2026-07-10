@@ -9,12 +9,14 @@
 
   const DATA_URL = './data/items.json';
 
+  // Contrast-tuned against the off-white canvas #F4F4F4 (see knowledge/design.md);
+  // must stay identical to the --color-* tokens in style.css.
   const PILLAR_COLORS = {
-    'Schools': '#b8860b',
+    'Schools': '#9A7209',
     'RIDE': '#2a7a6f',
     'SIDE': '#a0522d',
-    'Events': '#5b7a8a',
-    'Varia': '#8d8d8d'
+    'Events': '#4F6F80',
+    'Varia': '#595959'
   };
 
   const TYPE_RADIUS = {

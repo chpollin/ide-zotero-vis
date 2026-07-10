@@ -298,7 +298,7 @@
     if (!panel) return;
 
     const lang = window.IDENarrative ? window.IDENarrative.getLanguage() : 'de';
-    const color = window.IDEData.PILLAR_COLORS[item.pillar] || '#8d8d8d';
+    const color = window.IDEData.PILLAR_COLORS[item.pillar] || '#595959';
 
     document.getElementById('detail-title').textContent = item.title;
 

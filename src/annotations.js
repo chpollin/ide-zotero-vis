@@ -56,9 +56,10 @@
     g.select('.domain').attr('stroke', 'rgba(0,0,0,0.1)');
     g.selectAll('.tick line').attr('stroke', 'rgba(0,0,0,0.1)');
     g.selectAll('.tick text')
-      .attr('fill', 'rgba(0,0,0,0.35)')
-      .style('font-family', 'Inter, sans-serif')
-      .style('font-size', '0.65rem');
+      .attr('fill', 'rgba(0,0,0,0.4)')
+      .style('font-family', "'JetBrains Mono', monospace")
+      .style('font-size', '0.6rem')
+      .style('letter-spacing', '0.04em');
 
     if (opts.label) {
       const lang = getLang();
@@ -106,12 +107,12 @@
         .attr('y', y + bandH / 2)
         .attr('dy', '0.35em')
         .attr('text-anchor', 'start')
-        .attr('fill', 'rgba(0,0,0,0.3)')
-        .style('font-family', 'Inter, sans-serif')
-        .style('font-size', '0.6rem')
+        .attr('fill', 'rgba(0,0,0,0.4)')
+        .style('font-family', "'JetBrains Mono', monospace")
+        .style('font-size', '0.58rem')
         .style('font-weight', '500')
         .style('text-transform', 'uppercase')
-        .style('letter-spacing', '0.05em')
+        .style('letter-spacing', '0.08em')
         .text(text);
     });
   }

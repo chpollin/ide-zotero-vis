@@ -21,7 +21,7 @@ The Data Story is a static, no-build web application: vanilla JavaScript modules
 - D3.js v7 (`cdn.jsdelivr.net/npm/d3@7`): scales, force simulation, geo projection, axes.
 - topojson-client v3 (`cdn.jsdelivr.net/npm/topojson-client@3`): renders the TopoJSON base map for the geography layout.
 - Scrollama 3.2.0 (`unpkg.com/scrollama@3.2.0`): IntersectionObserver-based scroll-step triggering.
-- Google Fonts: Merriweather (serif) and Inter (sans-serif).
+- Google Fonts: Inter (sans-serif, text and headings) and JetBrains Mono (labels, numbers, annotations).
 - Canvas 2D for particle rendering, SVG for the annotation overlay (axes, gridlines, labels).
 
 No `package.json`, no `node_modules`, no build step. Everything loads via CDN; the site deploys to GitHub Pages by pushing static files.

@@ -67,6 +67,16 @@ Outcome. 441 items after the notes/attachment filter (478 raw), 65.5% with resol
 
 Dead End. None on the pipeline itself. One pre-existing data-quality issue surfaced during verification: a single item's `place` field, as stored in Zotero, already contains a corrupted character (`L�beck` instead of `Lübeck`), a defect in the source data that predates this migration.
 
+### 2026-07-10 Editopia design transfer (M1)
+
+Goal. Move the UI chrome to the Editopia 2026 design language while keeping the data marks legible, milestone M1 in [plan](plan.md).
+
+Course. `style.css` takes the Editopia token mapping from [design](design.md): surfaces become paper white and off-white `#F4F4F4`, text becomes ink black with an information-bearing grey `--text-info` `#595959`, `--border-strong` becomes a solid black hairline, `--radius`/`--radius-lg` (8px/12px) are added, and `--transition-fast` drops to 150ms. Headings move from Merriweather to Inter 500 with negative letter-spacing; every kicker, label, filter and layout button, legend row, stat number, cluster count, and SVG annotation label moves to JetBrains Mono uppercase. Buttons, the language toggle, the tooltip, badges, and the explorer frame gain black hairline borders and radii instead of shadows, with hover as inversion; segmented toolbars stay square. `index.html` swaps the Google Fonts request to Inter plus JetBrains Mono and drops Merriweather. The pillar palette moves to the contrast-tuned values in both `style.css` `--color-*` and `PILLAR_COLORS` in `src/data.js` (Schools `#9A7209`, Events `#4F6F80`, Varia `#595959`, RIDE and SIDE unchanged); the Varia fallback in `src/explorer.js` and the inline annotation fonts in `src/annotations.js` follow. The four ADR-006 deviations hold, coloured data marks, off-white canvas, grey axis hairlines, and crisp dense toolbars.
+
+Outcome. No serif font loads; the served stylesheet references only the `sans-serif` fallback. The CSS `--color-*` tokens and `PILLAR_COLORS` are identical, and every pillar colour clears the 3:1 threshold against `#F4F4F4` at the figures recorded in [design](design.md). Verified against a local server on port 8090 (all files HTTP 200, font link correct) and by a repository-wide grep for `Merriweather`, `serif`, and the retired hex values.
+
+Dead End. None.
+
 ## Design inspiration (archived)
 
 The following reference material informed the original visual design and is preserved here rather than carried as a live knowledge document, since it no longer changes.
