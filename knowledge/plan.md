@@ -141,7 +141,7 @@ Detail panel as a real dialog (Escape, focus trap, focus return), a non-canvas d
 | M1 — Editopia tokens and typography | completed | commit `f027138`; Inter plus JetBrains Mono, monochrome chrome, contrast-tuned pillar palette synced across style.css and PILLAR_COLORS |
 | M2 — Genesis growth | completed | commit `28d9231`; scroll-driven chronological reveal with co-authorship hairlines and year label |
 | M3 — Data-faithful timeline | completed | commit `52bddc2`; x encodes the true date via deterministic beeswarm, intro stats data-derived, covered by `test/timeline.test.js` |
-| M4 — Network data check | pending | |
+| M4 — Network data check | completed | ADR-007; person graph chosen over item-item, mega-clique cap at 10 creators plus persons with >= 2 items yields 65 nodes in one connected component; figures reproducible via `scripts/analyze_network.py` |
 | M5 — Network rebuild | pending | |
 | M6 — Streamgraph step | pending | |
 | M7 — Explorer search/filter/URL | pending | |
@@ -151,7 +151,7 @@ Legende: completed, in progress, pending.
 
 ## Offene Entscheidungen und Abhängigkeiten
 
-- Person graph versus item graph: falls at M4, before M5 begins; contingent on the co-authorship data being legible as a person network.
+- Person graph versus item graph: decided at M4 (ADR-007) in favour of the person graph; the co-authorship data is legible as a person network after a mega-clique cap and a two-item threshold.
 - Zotero API key rotation: operator action outside the repo, required after M0 because the old key stays readable in the git history.
 - LICENSE choice: operator decision, independent of the sequence.
 - Hard ordering: M0 precedes everything; M1 precedes phases 2 to 4; M2 and M3 are sequential; M4 precedes M5; M7 precedes M8. Phase 5 can run parallel to phases 3 and 4 if merge order is coordinated, since it lives almost entirely in `src/explorer.js`.

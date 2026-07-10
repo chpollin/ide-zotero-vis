@@ -83,6 +83,14 @@ Course. A deterministic beeswarm dodges items vertically inside each pillar lane
 
 Outcome. Verified with `test/timeline.test.js` (date-fidelity, no lane overlap) and Playwright across story, explorer, and genesis; console clean.
 
+### 2026-07-10 Network data legibility check (M4)
+
+Goal. Decide whether a person graph carries the network view before rebuilding it, milestone M4 in [plan](plan.md).
+
+Course. `scripts/analyze_network.py` measured the co-authorship structure of the frozen dataset (321 persons, 1658 edges, one 279-node component, 44.3% of edges from multi-editor volumes); the outcome is fixed as ADR-007 in [specification](specification.md).
+
+Outcome. Person graph chosen over the item-item graph, with a ten-creator mega-clique cap plus a two-item person threshold yielding 65 nodes in one connected component; M5 implements this shared semantics.
+
 ## Design inspiration (archived)
 
 Reference material behind the original visual concept, preserved because it no longer changes. The central principle is one dataset, many perspectives through particle transitions, with shape encoding the publication type throughout. The Pudding informed the particle-rearrangement pattern and the no-build stack (ADR-001), NYT Graphics the geographic particle flight and scroll-synchronous reveal, Reuters Graphics an illustration hybrid that was not adopted, VOSviewer the co-authorship network idea, and Paper Machines a topic-clustering angle dropped for lack of systematic tagging.
