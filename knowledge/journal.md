@@ -75,6 +75,14 @@ Course. Scroll geometry on the intro step drives simulated time across the date 
 
 Outcome. The intro grows from 2008 to 2024 with a ghost year label; reduced motion renders the end state; verified against the running site with Playwright at several scroll positions, console clean.
 
+### 2026-07-10 Data-faithful timeline (M3)
+
+Goal. Make the timeline encode the true item date and drop the year binning, milestone M3 in [plan](plan.md).
+
+Course. A deterministic beeswarm dodges items vertically inside each pillar lane while x stays on the date scale; SIDE moved to the middle lane to absorb its dense year-only columns, undated items became a grid tray, and the intro stats now derive from the data.
+
+Outcome. Verified with `test/timeline.test.js` (date-fidelity, no lane overlap) and Playwright across story, explorer, and genesis; console clean.
+
 ## Design inspiration (archived)
 
 Reference material behind the original visual concept, preserved because it no longer changes. The central principle is one dataset, many perspectives through particle transitions, with shape encoding the publication type throughout. The Pudding informed the particle-rearrangement pattern and the no-build stack (ADR-001), NYT Graphics the geographic particle flight and scroll-synchronous reveal, Reuters Graphics an illustration hybrid that was not adopted, VOSviewer the co-authorship network idea, and Paper Machines a topic-clustering angle dropped for lack of systematic tagging.

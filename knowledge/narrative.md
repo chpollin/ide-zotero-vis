@@ -36,7 +36,7 @@ There is no dedicated `genesis` layout function in `layouts.js`. The `intro` ste
 | # | data-step | Layout | Description |
 |---|---|---|---|
 | 1 | `intro` | genesis (= timeline positions) | Chronological growth. Items appear as scroll progress advances simulated time from 2008, co-authorship hairlines grow with them, a ghost year label tracks simulated time. |
-| 2 | `timeline` | timeline | Pillar swim-lanes (Schools, RIDE, SIDE) via `d3.scaleBand`; items binned per year within a lane in a 4-row grid. Secondary items (Events, Varia) shown dimmed at the bottom. Undated items form a small spiral, bottom right. |
+| 2 | `timeline` | timeline | Pillar swim-lanes (Schools, SIDE, RIDE) via `d3.scaleBand`, SIDE in the middle lane. x encodes the true item date (`d3.scaleTime`); a deterministic beeswarm dodges items vertically inside the lane so same-date columns stay overlap-free. Secondary items (Events, Varia) sit in a dimmed strip above the axis. Undated items form a compact grid tray, bottom right. |
 | 3 | `pillars` | clusters | Five compact spiral clusters at fixed positions, one per pillar, each annotated with an item count and pillar label. No time axis. |
 | 4 | `network` | network | Bipartite force-directed graph (items and creators). The eight core researchers (`CORE_RESEARCHERS` in [data](data.md)) are shown at full opacity, the rest dimmed. Creator centroid labels via the SVG annotation layer. |
 | 5 | `geography` | map | `d3.geoMercator`, centred on `[10.5, 50.5]`. TopoJSON base map of Europe. City labels for places with two or more items; items without coordinates form a horizontal row at the bottom. |
@@ -47,12 +47,12 @@ There is no dedicated `genesis` layout function in `layouts.js`. The `intro` ste
 | Layout | Algorithm |
 |---|---|
 | `cloud` | Phyllotaxis spiral (golden angle) |
-| `timeline` | x = date (`d3.scaleTime`), y = pillar band (`d3.scaleBand`) |
+| `timeline` | x = date (`d3.scaleTime`), y = pillar band (`d3.scaleBand`) with a deterministic beeswarm dodge inside the lane |
 | `clusters` | Spiral around fixed pillar centres |
 | `network` | Precomputed force-simulation positions, rescaled to canvas |
 | `map` | `d3.geoMercator` projection |
 
-Timeline x-position is year-binned today rather than strictly date-true; items within a bin drift rightward to avoid overlap. Replacing the binning with a beeswarm arrangement that keeps true dates is part of the planned redesign in [specification](specification.md).
+Timeline x-position is strictly date-true. Every dated item sits at `x(date)` on the `d3.scaleTime`; there is no year binning and no rightward drift. A deterministic symmetric beeswarm (`beeswarmOffsets` in `src/layouts.js`) dodges items vertically inside their pillar lane, placing each at the y offset nearest the lane centre that clears all already-placed neighbours, so a lane never overlaps and the result depends only on the input order (items are sorted by date, then id). Dates in the source are often year-only, which produces tall same-date columns (about 36 SIDE items share 2011). SIDE therefore takes the middle lane so its columns extend into the adjacent lanes, which are empty on those dates, and the mark radius scales down per view so the tallest column fits the canvas height. Undated items move to a compact grid tray in the bottom-right, a quieter form than the earlier spiral.
 
 ## Pillar filter
 

@@ -91,11 +91,11 @@
             </span>
             <span class="stat-divider">&middot;</span>
             <span class="stat">
-              <span class="stat-number">2008–2024</span>
+              <span class="stat-number" id="stat-years">–</span>
             </span>
             <span class="stat-divider">&middot;</span>
             <span class="stat">
-              <span class="stat-number">5</span>
+              <span class="stat-number" id="stat-collections">–</span>
               <span class="stat-label lang-de">Sammlungen</span>
               <span class="stat-label lang-en">Collections</span>
             </span>
@@ -310,6 +310,19 @@
 
         const statCount = document.getElementById('stat-count');
         if (statCount) statCount.textContent = items.length;
+
+        // Derive the remaining intro stats from the loaded data so no item or
+        // collection count is hardcoded in the markup.
+        const years = items.map(i => i.year).filter(y => typeof y === 'number');
+        const statYears = document.getElementById('stat-years');
+        if (statYears && years.length) {
+          statYears.textContent = Math.min(...years) + '–' + Math.max(...years);
+        }
+        const statCollections = document.getElementById('stat-collections');
+        if (statCollections) {
+          const pillars = new Set(items.map(i => i.pillar).filter(Boolean));
+          statCollections.textContent = pillars.size;
+        }
 
         window.IDENarrative.init();
         window.IDEParticles.init(document.getElementById('particles'), items);

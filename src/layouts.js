@@ -58,12 +58,98 @@
 
   // ─── Timeline (x = date, y = pillar band) ─────────
   //
-  // Y-axis shows pillars (Schools, RIDE, SIDE) — the narratively relevant
-  // dimension. Dot size encodes publication type. Colour matches pillar.
-  // Items within each band use force-collision to avoid overlap.
+  // X strictly encodes the item date via d3.scaleTime; no year binning and no
+  // rightward drift. Where items share a date region a deterministic beeswarm
+  // spreads them vertically inside the pillar lane so none overlap while every
+  // x stays on the date scale. Y groups by pillar (Schools, RIDE, SIDE); dot
+  // size encodes publication type; colour matches pillar.
 
-  // Main pillars — derived from PILLAR_COLORS, excluding secondary ones
-  const MAIN_PILLARS = ['Schools', 'RIDE', 'SIDE'];
+  // Main pillars as swim-lanes. SIDE sits in the middle lane because it holds
+  // the densest same-date columns (year-only dates pile up, e.g. 36 SIDE items
+  // dated 2011). A central lane lets those columns extend into the adjacent
+  // lanes, which are empty on exactly those dates, instead of running off the
+  // canvas edge.
+  const MAIN_PILLARS = ['Schools', 'SIDE', 'RIDE'];
+
+  // Marks shrink in the timeline so dense same-date columns stay compact while
+  // remaining legible. Radius still encodes type; only the view scale changes
+  // (permitted by ADR-005).
+  const TIMELINE_RADIUS_SCALE = 0.7;
+
+  // Extra spacing added to each item radius when packing a lane, so marks keep
+  // a small gap rather than touching.
+  const BEESWARM_GAP = 1.2;
+  // Vertical band reserved above the axis for the subordinate secondary
+  // pillars (Events, Varia).
+  const SECONDARY_LANE_H = 42;
+  const UNDATED_TRAY_COLS = 5;
+  const UNDATED_TRAY_SPACING = 13;
+
+  // Deterministic symmetric beeswarm. Items must be pre-sorted by x ascending.
+  // For each item it picks the y offset closest to the lane centre (0) that
+  // clears every already-placed neighbour, so the result packs tightly around
+  // the centre line, never overlaps, and depends only on the input order.
+  // Writes `_beeOffset` on each item and returns the largest absolute offset.
+  function beeswarmOffsets(items, xOf, rOf) {
+    const eps = 1e-4;
+    const placed = [];
+    let maxR = 0;
+    for (const it of items) { const r = rOf(it); if (r > maxR) maxR = r; }
+
+    let maxAbs = 0;
+    for (const it of items) {
+      const cx = xOf(it);
+      const cr = rOf(it);
+
+      const neighbors = [];
+      for (let k = placed.length - 1; k >= 0; k--) {
+        const a = placed[k];
+        const dx = cx - a.x;
+        if (dx > cr + maxR) break; // placed sorted by x; earlier ones are farther left
+        if (dx < cr + a.r) neighbors.push(a);
+      }
+
+      let chosen = 0;
+      if (neighbors.length) {
+        const cands = [0];
+        for (const a of neighbors) {
+          const dx = cx - a.x;
+          const dr = cr + a.r;
+          const seg = dr * dr - dx * dx;
+          if (seg > 0) {
+            const dy = Math.sqrt(seg);
+            cands.push(a.y + dy, a.y - dy);
+          }
+        }
+        // Nearest to centre first; deterministic tie-break by signed value.
+        cands.sort((p, q) => (Math.abs(p) - Math.abs(q)) || (p - q));
+        chosen = null;
+        for (const y of cands) {
+          let free = true;
+          for (const a of neighbors) {
+            const dx = cx - a.x;
+            const dy = y - a.y;
+            const dr = cr + a.r;
+            if (dr * dr - eps > dx * dx + dy * dy) { free = false; break; }
+          }
+          if (free) { chosen = y; break; }
+        }
+        if (chosen === null) chosen = 0;
+      }
+
+      it._beeOffset = chosen;
+      placed.push({ x: cx, y: chosen, r: cr });
+      const abs = Math.abs(chosen) + cr;
+      if (abs > maxAbs) maxAbs = abs;
+    }
+    return maxAbs;
+  }
+
+  function byDateThenId(a, b) {
+    const d = a.data.date - b.data.date;
+    if (d !== 0) return d;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
 
   function timeline(ps, w, h) {
     const dated = [];
@@ -90,11 +176,12 @@
       .domain(extent)
       .range([margin.left, w - margin.right]);
 
-    // Three main swim-lanes by pillar
+    // Three main swim-lanes by pillar, leaving a strip above the axis for the
+    // subordinate secondary pillars.
     const yBand = d3.scaleBand()
       .domain(MAIN_PILLARS)
-      .range([margin.top, h - margin.bottom])
-      .padding(0.15);
+      .range([margin.top, h - margin.bottom - SECONDARY_LANE_H])
+      .padding(0.18);
 
     // Group by pillar
     const byPillar = {};
@@ -109,66 +196,86 @@
       }
     }
 
-    // Position items within each pillar band
+    // Position items within each pillar band via the beeswarm. The packing
+    // radius is (drawn radius + gap) * scale, so the drawn radius stays below
+    // it and marks never overlap at their rendered size.
+    //
+    // Year-only dates make dense same-date columns (e.g. 36 SIDE items in 2011).
+    // A first pass at the base scale measures the tallest column; if it would
+    // exceed the usable height the scale shrinks so the tallest column fits on
+    // the canvas. On a normal-height canvas the scale stays at the base value.
+    const usableHalf = (h - margin.bottom - SECONDARY_LANE_H - margin.top) / 2;
+    const mainLanes = [];
+    let maxAbs = 1;
     for (const pillar of MAIN_PILLARS) {
       const items = byPillar[pillar];
       if (items.length === 0) continue;
+      items.sort(byDateThenId);
+      const m = beeswarmOffsets(
+        items,
+        p => x(p.data.date),
+        p => (p.data.radius + BEESWARM_GAP) * TIMELINE_RADIUS_SCALE
+      );
+      if (m > maxAbs) maxAbs = m;
+      mainLanes.push({ pillar, items });
+    }
 
-      const bandY = yBand(pillar);
-      const bandH = yBand.bandwidth();
+    const fit = Math.min(1, (usableHalf * 0.98) / maxAbs);
+    const scale = TIMELINE_RADIUS_SCALE * fit;
 
-      // Sort chronologically
-      items.sort((a, b) => a.data.date - b.data.date);
-
-      // Bin by year to handle overlap within the same year
-      const byYear = {};
-      items.forEach(function (p) {
-        const yr = p.data.year;
-        if (!byYear[yr]) byYear[yr] = [];
-        byYear[yr].push(p);
-      });
-
-      for (const yr of Object.keys(byYear)) {
-        const yearItems = byYear[yr];
-        const baseX = x(yearItems[0].data.date);
-
-        for (let i = 0; i < yearItems.length; i++) {
-          const p = yearItems[i];
-          // Spread horizontally and vertically within the year bin
-          const col = Math.floor(i / 4);
-          const row = i % 4;
-          const spacing = p.data.radius * 2.4;
-          p.targetX = baseX + col * spacing;
-          p.targetY = bandY + bandH * 0.2 + row * spacing;
-          p.targetOpacity = 1;
-          p.baseRadius = p.data.radius;
-        }
+    for (const lane of mainLanes) {
+      const center = yBand(lane.pillar) + yBand.bandwidth() / 2;
+      if (fit < 1) {
+        beeswarmOffsets(
+          lane.items,
+          p => x(p.data.date),
+          p => (p.data.radius + BEESWARM_GAP) * scale
+        );
+      }
+      for (const p of lane.items) {
+        p.targetX = x(p.data.date);
+        p.targetY = center + p._beeOffset;
+        p.targetOpacity = 1;
+        p.baseRadius = p.data.radius * scale;
       }
     }
 
-    // Secondary items (Events, Varia): small, along bottom
-    secondary.forEach((p, i) => {
-      p.targetX = x(p.data.date);
-      p.targetY = h - margin.bottom - 5 + ((i % 3) - 1) * 8;
-      p.targetOpacity = 0.3;
-      p.baseRadius = p.data.radius * 0.6;
-    });
+    // Secondary items (Events, Varia): subordinate beeswarm strip above the
+    // axis, smaller and dimmed, still on the true date scale.
+    const secCenter = h - margin.bottom - SECONDARY_LANE_H / 2;
+    if (secondary.length) {
+      const secScale = TIMELINE_RADIUS_SCALE * 0.85;
+      secondary.sort(byDateThenId);
+      beeswarmOffsets(secondary, p => x(p.data.date), p => p.data.radius * secScale + 0.8);
+      for (const p of secondary) {
+        p.targetX = x(p.data.date);
+        p.targetY = secCenter + p._beeOffset;
+        p.targetOpacity = 0.4;
+        p.baseRadius = p.data.radius * secScale;
+      }
+    }
 
-    // Undated items — small spiral, bottom-right
+    // Undated items — compact grid tray, bottom-right, dimmed. A quiet row
+    // grid replaces the earlier spiral so the special case reads as a set-aside
+    // tray rather than a decorative swirl.
     const undatedCount = undated.length;
+    const trayX = w - margin.right - (UNDATED_TRAY_COLS - 1) * UNDATED_TRAY_SPACING;
+    const trayY = h - margin.bottom * 0.55;
+    undated.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     undated.forEach((p, i) => {
-      const r = Math.sqrt(i) * 7;
-      const theta = i * GOLDEN_ANGLE;
-      p.targetX = w * 0.92 + r * Math.cos(theta);
-      p.targetY = h * 0.88 + r * Math.sin(theta);
+      const col = i % UNDATED_TRAY_COLS;
+      const row = Math.floor(i / UNDATED_TRAY_COLS);
+      p.targetX = trayX + col * UNDATED_TRAY_SPACING;
+      p.targetY = trayY + row * UNDATED_TRAY_SPACING;
       p.targetOpacity = 0.3;
       p.baseRadius = p.data.radius * 0.7;
     });
 
+    const trayCenterX = trayX + (UNDATED_TRAY_COLS - 1) * UNDATED_TRAY_SPACING / 2;
     return {
       scales: { x: x, y: yBand },
       margin: margin,
-      undated: { count: undatedCount, x: w * 0.92, y: h * 0.88 }
+      undated: { count: undatedCount, x: trayCenterX, y: trayY }
     };
   }
 
