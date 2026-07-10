@@ -30,7 +30,7 @@ No `package.json`, no `node_modules`, no build step. Everything loads via CDN; t
 
 | Module | Responsibility | Export |
 |---|---|---|
-| `src/data.js` | Zotero API fetch, caching, data enrichment, shared constants (pillar/type/geo maps) | `window.IDEData` |
+| `src/data.js` | Fetches the pre-built `data/items.json`, shared frontend constants (pillar colours/labels, type shapes, core researchers) | `window.IDEData` |
 | `src/canvas-utils.js` | Shared canvas primitives: shape tracing, lerp interpolation, draw, hit-detection, tooltip content, base map rendering | `window.IDECanvasUtils` |
 | `src/annotations.js` | SVG annotation layer: axes, gridlines, labels | `window.IDEAnnotations` |
 | `src/layouts.js` | Five layout functions (cloud, timeline, clusters, network, map) | `window.IDELayouts` |
@@ -46,7 +46,7 @@ Each module is an IIFE (`(function () { 'use strict'; ... })()`) attaching its p
 1. `d3.js` (CDN)
 2. `topojson-client.js` (CDN)
 3. `scrollama.js` (CDN)
-4. `data.js` (defines the API layer plus `PILLAR_COLORS`, `COLLECTION_MAP`, `TYPE_SHAPE`, and related constants that later modules read)
+4. `data.js` (defines `loadData()` plus `PILLAR_COLORS`, `PILLAR_LABELS`, `TYPE_SHAPE`, `CORE_RESEARCHERS`, and related constants that later modules read)
 5. `layouts.js` (layout functions, consumed by `particles.js` and `explorer.js`)
 6. `canvas-utils.js` (shared canvas utilities, including map rendering)
 7. `annotations.js` (SVG annotation layer)
@@ -60,7 +60,15 @@ A module that reads a `window.IDE*` global before that global's script has run w
 
 ## Data flow
 
-Zotero API (groups/4712864) → `fetchAllItems()` paginated fetch → filter out notes/attachments → per-item enrichment (pillar via collection map, shape/radius via type map, coordinates via the staged place resolution in [data](data.md)) → sort by date → `localStorage` cache (24h TTL) → consumed by `particles.js` (scrollytelling) and `explorer.js` (Explorer), each running its own particle set and render loop against the shared enriched item array. The static-pipeline redesign that replaces this runtime fetch with a committed `data/items.json` is recorded in [specification](specification.md) as decided, not yet implemented; until then this is the live data path.
+Enrichment happens once at build time. `scripts/build.py` pulls items and collections from the Zotero API (groups/4712864), filters out notes/attachments, enriches each item (pillar via collection map, shape/radius via type map, coordinates via the staged place resolution in [data](data.md), co-authorship links), sorts by date, and writes `data/items.json`. At runtime, `src/data.js#loadData()` fetches this static file and rehydrates date strings to `Date` objects; the result is consumed by `particles.js` (scrollytelling) and `explorer.js` (Explorer), each running its own particle set and render loop against the shared enriched item array.
+
+Rebuilding the data file requires a Zotero API key with read access to the group:
+
+```
+ZOTERO_API_KEY=xxx python scripts/build.py
+```
+
+The key is never read by the client and is not stored in the repository. Geo lookups are cached across runs in `scripts/.geo-cache.json` (gitignored).
 
 ## Rendering
 
@@ -84,7 +92,7 @@ The scrollytelling network layout precomputes a bipartite force simulation (item
 
 ## Security
 
-No backend, no server-side attack surface; the application is a static site. The one real exposure is the hardcoded Zotero API key in `src/data.js` and `scripts/geocode.py`, committed to the repository. This is a known leak with a decided fix (moving the key to a build-time environment variable, see [specification](specification.md)); until the static pipeline lands, the key must not be copied into further files or redistributed, since doing so widens the surface that needs rotation later.
+No backend, no server-side attack surface; the application is a static site. The client holds no API key. A Zotero API key was previously hardcoded in `src/data.js` and `scripts/geocode.py`; both have been removed from the working tree, but the key remains present in the git history and still requires rotation by the operator (see [specification](specification.md)). Do not add a new hardcoded key anywhere in the codebase; `scripts/build.py` reads its key from the `ZOTERO_API_KEY` environment variable only.
 
 ## Accessibility
 
@@ -97,13 +105,13 @@ No backend, no server-side attack surface; the application is a static site. The
 | `index.html` | Entry point: six scroll steps plus Explorer markup |
 | `style.css` | Design system and layout |
 | `src/` | Application modules, see Components above |
-| `scripts/geocode.py` | Offline Wikidata geocoding, optional |
-| `data/` | Local, optional geocoding output; not committed |
+| `scripts/build.py` | Data pipeline: Zotero fetch, enrichment, geo resolution, writes `data/items.json` |
+| `data/items.json` | Committed, pre-built dataset the client fetches at runtime |
 | `knowledge/` | This knowledge base |
 
 ## Build and deployment
 
-No build step. Local development serves the static files directly, for example `python3 -m http.server 8080`. Deployment is a `git push` to the branch GitHub Pages serves from.
+No build step for the application itself; the data file is pre-built and committed. Local development serves the static files directly, for example `python3 -m http.server 8080`. Deployment is a `git push` to the branch GitHub Pages serves from. Rebuilding `data/items.json` after a change in the Zotero library is a separate, manual step (`python scripts/build.py`), run before committing.
 
 ## Related
 

@@ -99,15 +99,15 @@ Rationale. Coherence ("these are the same data points") paired with a narrative 
 
 Effect. Particle identity (id, shape, colour) persists across every layout transition; only target position, radius, and opacity change.
 
-## Static data pipeline (decided, not implemented)
+## Static data pipeline (implemented 2026-07-10)
 
-Context. Today `src/data.js` fetches the Zotero group library live on every visit, with a hardcoded API key (`API_KEY` constant) as the only means of reading the private group; `scripts/geocode.py` holds the same key for its offline geocoding run. The group is private and returns HTTP 403 without a key (verified). The underlying dataset is frozen (last change 2024-05), so a live fetch buys no freshness. The live fetch also costs load time on every visit and makes the project unforkable without first obtaining a working key.
+Context. Until this change, `src/data.js` fetched the Zotero group library live on every visit, with a hardcoded API key (`API_KEY` constant) as the only means of reading the private group; `scripts/geocode.py` held the same key for its offline geocoding run. The group is private and returns HTTP 403 without a key (verified). The underlying dataset is frozen (last change 2024-05), so a live fetch bought no freshness. The live fetch also cost load time on every visit and made the project unforkable without first obtaining a working key.
 
-Decision. Introduce a build script, `scripts/build.py`, that pulls items from the Zotero API once, enriches them (pillar assignment, geo resolution via Wikidata, co-author links), and writes a committed `data/items.json`. The client (`src/data.js`) reads this static file instead of calling the Zotero API at runtime. The API key moves out of the client entirely and is read by the build script from the environment variable `ZOTERO_API_KEY`.
+Decision. Introduce a build script, `scripts/build.py`, that pulls items from the Zotero API once, enriches them (pillar assignment, geo resolution via a gazetteer then Wikidata, co-author links), and writes a committed `data/items.json`. The client (`src/data.js`) reads this static file instead of calling the Zotero API at runtime. The API key moves out of the client entirely and is read by the build script from the environment variable `ZOTERO_API_KEY`. `scripts/geocode.py` is removed, its geocoding logic folded into `scripts/build.py`.
 
-Consequence. The key currently hardcoded in `src/data.js` and `scripts/geocode.py` is present in the git history regardless of any future removal from the working tree; it requires rotation by the operator (regenerating the Zotero API key) once this pipeline lands, since removing it from the client alone does not invalidate it.
+Consequence. The key formerly hardcoded in `src/data.js` and `scripts/geocode.py` is present in the git history regardless of its removal from the working tree; it still requires rotation by the operator (regenerating the Zotero API key), since removing it from the client alone does not invalidate it.
 
-Status. Decided, not implemented. `src/data.js` and `scripts/geocode.py` still run the live-fetch, embedded-key pipeline described in [data](data.md) and [architecture](architecture.md).
+Status. Implemented 2026-07-10. `src/data.js` fetches `data/items.json`; `scripts/build.py` is the only component that talks to the Zotero API and requires `ZOTERO_API_KEY`. See [data](data.md) and [architecture](architecture.md) for the current pipeline, and [journal](journal.md) for the migration.
 
 ## Planned visualization redesign (decided, not implemented)
 

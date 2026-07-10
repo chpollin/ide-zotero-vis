@@ -57,6 +57,16 @@ Course. The eight thematically-numbered knowledge files (`01-data-analysis.md` t
 
 Dead End. None; the eight source files map cleanly onto the six-function target structure without leftover content.
 
+### 2026-07-10 Static data pipeline implemented
+
+Goal. Carry out the static-pipeline decision recorded earlier the same day: stop fetching the Zotero API at runtime, remove the hardcoded API key from the working tree.
+
+Course. `scripts/build.py` replaces `scripts/geocode.py`: it reads `ZOTERO_API_KEY` from the environment, fetches items and collections from the Zotero group library, filters notes and attachments, resolves pillar/shape/radius/colour, resolves place and coordinates (gazetteer, then Wikidata SPARQL with a local `scripts/.geo-cache.json` cache), pre-computes co-authorship links, and writes `data/items.json`. `src/data.js` is cut down to `loadData()` (a `fetch('./data/items.json')`) plus the frontend-only constants other modules read (`PILLAR_COLORS`, `PILLAR_LABELS`, `TYPE_SHAPE`, `CORE_RESEARCHERS`) and `buildCoAuthorshipLinks`, which `particles.js` still calls as a precomputation gate; the runtime API fetch, pagination, collections fetch, `localStorage` cache, and live geo resolution are removed. `scripts/geocode.py` is deleted. The build script was run once against the still-live key to produce the committed `data/items.json`; the key was then removed from both files that held it.
+
+Outcome. 441 items after the notes/attachment filter (478 raw), 65.5% with resolved coordinates, 1671 co-authorship links. The site now runs entirely offline from the committed data file; no API key is read at request time. The key that was hardcoded remains in git history and still needs operator-side rotation, unchanged from the original decision's consequence.
+
+Dead End. None on the pipeline itself. One pre-existing data-quality issue surfaced during verification: a single item's `place` field, as stored in Zotero, already contains a corrupted character (`L�beck` instead of `Lübeck`), a defect in the source data that predates this migration.
+
 ## Design inspiration (archived)
 
 The following reference material informed the original visual design and is preserved here rather than carried as a live knowledge document, since it no longer changes.

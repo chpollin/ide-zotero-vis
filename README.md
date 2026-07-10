@@ -17,14 +17,18 @@ Each pillar can be filtered in every view via buttons in the top-right corner.
 
 ## Getting Started
 
-Open `index.html` in a modern browser with internet access. No build step required.
+The site runs entirely from the committed `data/items.json`, no API access or build step required to view it.
 
 ```
 python3 -m http.server 8080
 # → http://localhost:8080
 ```
 
-Optional: Run `python scripts/geocode.py` to enrich geographic data via Wikidata SPARQL.
+To rebuild `data/items.json` from the Zotero group library (needed only after the library itself changes), set a Zotero API key with read access to the group and run the build script:
+
+```
+ZOTERO_API_KEY=xxx python scripts/build.py
+```
 
 ## Tech Stack
 
@@ -42,7 +46,7 @@ Optional: Run `python scripts/geocode.py` to enrich geographic data via Wikidata
 ├── index.html              # Main entry point (6 scroll steps + explorer)
 ├── style.css               # Light editorial design system
 ├── src/
-│   ├── data.js             # Zotero API + data enrichment + constants
+│   ├── data.js             # Fetches data/items.json + shared frontend constants
 │   ├── canvas-utils.js     # Shared canvas: lerp, shapes, hit-detect, tooltip, base map
 │   ├── annotations.js      # SVG annotation layer (axes, labels, gridlines)
 │   ├── layouts.js          # 5 layout functions (cloud, timeline, clusters, network, map)
@@ -51,9 +55,9 @@ Optional: Run `python scripts/geocode.py` to enrich geographic data via Wikidata
 │   ├── narrative.js        # Language switching (DE/EN)
 │   └── explorer.js         # Interactive post-story explorer
 ├── scripts/
-│   └── geocode.py          # Wikidata SPARQL geocoding (optional)
+│   └── build.py            # Data pipeline: Zotero fetch, enrichment, geo resolution
 ├── data/
-│   └── geo-enriched.json   # Output of geocode.py (not committed)
+│   └── items.json          # Committed, pre-built dataset (output of scripts/build.py)
 └── knowledge/              # Development knowledge base
     ├── INDEX.md            # Navigation + glossary
     ├── data.md             # Zotero data model, pillar mapping, geo resolution
@@ -66,7 +70,7 @@ Optional: Run `python scripts/geocode.py` to enrich geographic data via Wikidata
 
 ## Data Source
 
-Zotero Group Library **4712864** (IDE-intern), fetched live via API with 24h localStorage cache.
+Zotero Group Library **4712864** (IDE-intern). The site loads the pre-built `data/items.json`; the Zotero API is only contacted by `scripts/build.py` when rebuilding that file.
 
 ## Visual Encoding
 
