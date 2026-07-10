@@ -138,7 +138,7 @@ Detail panel as a real dialog (Escape, focus trap, focus return), a non-canvas d
 | Milestone | Status | Notizen |
 |---|---|---|
 | M0 — Static data pipeline | completed | commit `19ab89b`; 441 items, 65.5% with coordinates, 1671 co-authorship links |
-| M1 — Editopia tokens and typography | completed | commit `PENDING`; Inter plus JetBrains Mono, monochrome chrome, contrast-tuned pillar palette synced across style.css and PILLAR_COLORS |
+| M1 — Editopia tokens and typography | completed | commit `f027138`; Inter plus JetBrains Mono, monochrome chrome, contrast-tuned pillar palette synced across style.css and PILLAR_COLORS |
 | M2 — Genesis growth | pending | |
 | M3 — Data-faithful timeline | pending | |
 | M4 — Network data check | pending | |
