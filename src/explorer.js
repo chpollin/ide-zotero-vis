@@ -45,9 +45,18 @@
     types: [], q: '', person: null
   };
   let selectedItemId = null;   // reflected as `item` in the hash
+  let itemPushed = false;      // true when the open item added a history entry
   let pendingItemId = null;    // item to open once the canvas is built (deep link)
   let restoring = false;       // guards writeHash against re-entrant restores
   let searchDebounce = null;
+  let resizeDebounce = null;
+  // Render-loop handle. null means the loop is paused (converged or tab hidden);
+  // a state change wakes it through scheduleExplorerRender (render discipline).
+  let explorerRafId = null;
+  // Detail dialog: element that had focus before the dialog opened (focus is
+  // returned to it on close) and the active focus-trap keydown handler.
+  let dialogTrigger = null;
+  let dialogKeyHandler = null;
 
   // ─── Constants ──────────────────────────────────────
   const EXPLORER_STAGGER = 8;
@@ -79,6 +88,36 @@
       if (!isActive) return;
       restoreFromHash();
     });
+
+    // Pause the loop when the tab is hidden, resume it when it returns.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (explorerRafId !== null) { cancelAnimationFrame(explorerRafId); explorerRafId = null; }
+      } else {
+        scheduleExplorerRender();
+      }
+    });
+
+    // Re-read devicePixelRatio and re-fit the canvas on resize (DPR can change
+    // on a move between displays); recompute the person layout, which is
+    // size-dependent, when the network layout is active.
+    window.addEventListener('resize', function () {
+      if (!isActive) return;
+      clearTimeout(resizeDebounce);
+      resizeDebounce = setTimeout(function () {
+        resizeExplorer();
+        createExplorerParticles();
+        applyExplorerLayout(currentLayout);
+      }, 200);
+    });
+
+    // The data table and canvas label are language-dependent; refresh on toggle.
+    var langToggle = document.getElementById('lang-toggle');
+    if (langToggle) {
+      langToggle.addEventListener('click', function () {
+        setTimeout(function () { if (isActive) { updateItemCount(); updateDataTable(); } }, 0);
+      });
+    }
 
     // Deep link: a `#explorer` hash on load activates the Explorer and restores
     // the serialized state, scrolling the section into view.
@@ -112,7 +151,7 @@
     syncControlsFromState();
     createExplorerParticles();
     applyExplorerLayout(currentLayout);
-    requestAnimationFrame(renderExplorer);
+    scheduleExplorerRender();
 
     explorerCanvas.addEventListener('mousemove', onMouseMove);
     explorerCanvas.addEventListener('mouseleave', onMouseLeave);
@@ -127,6 +166,7 @@
 
   function deactivate() {
     isActive = false;
+    if (explorerRafId !== null) { cancelAnimationFrame(explorerRafId); explorerRafId = null; }
     if (explorerCanvas) {
       explorerCanvas.removeEventListener('mousemove', onMouseMove);
       explorerCanvas.removeEventListener('mouseleave', onMouseLeave);
@@ -136,6 +176,7 @@
 
   function resizeExplorer() {
     if (!explorerCanvas) return;
+    dpr = window.devicePixelRatio || 1;
     const rect = explorerCanvas.parentElement.getBoundingClientRect();
     width = rect.width;
     height = rect.height;
@@ -168,19 +209,30 @@
 
   // ─── Render ───────────────────────────────────────
 
+  // The loop is self-suspending: it reschedules only while particles or person
+  // marks still animate, and never while the tab is hidden.
+  // scheduleExplorerRender wakes it on any layout, filter, or hover change.
+  function scheduleExplorerRender() {
+    if (isActive && explorerRafId === null && !document.hidden) {
+      explorerRafId = requestAnimationFrame(renderExplorer);
+    }
+  }
+
   function renderExplorer() {
+    explorerRafId = null;
     if (!isActive || !explorerCtx) return;
 
     explorerCtx.clearRect(0, 0, width, height);
     const now = performance.now();
 
-    window.IDECanvasUtils.lerpParticles(explorerParticles, now, { threshold: 0 });
+    let active = window.IDECanvasUtils.lerpParticles(explorerParticles, now, { threshold: 0 });
     window.IDECanvasUtils.drawParticles(explorerCtx, explorerParticles);
 
     // Person graph overlay (network layout): item particles are hidden and the
     // shared person-graph marks are drawn instead.
     if (currentLayout === 'network' && personMarks.length > 0) {
-      window.IDECanvasUtils.lerpParticles(personMarks, now, { threshold: 0.5 });
+      const personActive = window.IDECanvasUtils.lerpParticles(personMarks, now, { threshold: 0.5 });
+      active = active || personActive;
       const hoverId = hoveredPerson ? hoveredPerson.id : null;
       window.IDEGraph.drawEdges(explorerCtx, personEdges, personMarkMap, hoverId);
       window.IDEGraph.drawNodes(explorerCtx, personMarks, hoverId, personAdjacency);
@@ -190,7 +242,9 @@
       }
     }
 
-    requestAnimationFrame(renderExplorer);
+    // Idle once nothing animates: keep the last frame and stop scheduling.
+    if (document.hidden) return;
+    if (active) explorerRafId = requestAnimationFrame(renderExplorer);
   }
 
   // ─── Layouts ──────────────────────────────────────
@@ -219,6 +273,8 @@
     }
 
     updateItemCount();
+    updateDataTable();
+    scheduleExplorerRender();
     writeHash(false);
   }
 
@@ -249,6 +305,57 @@
     el.textContent = lang === 'de'
       ? shown + ' von ' + total + ' Items'
       : shown + ' of ' + total + ' items';
+  }
+
+  // ─── Accessible data table ────────────────────────
+  // A non-canvas alternative rendered from the same items (M8). It reflects the
+  // active Explorer filters (getFilteredItems), so a screen-reader user reads
+  // the same subset the canvas draws; unfiltered it lists the full set. The
+  // canvas keeps its aria-label and points to this table as the accessible view.
+  function cell(tag, text, scope) {
+    const el = document.createElement(tag);
+    if (scope) el.setAttribute('scope', scope);
+    el.textContent = text;
+    return el;
+  }
+
+  function updateDataTable() {
+    const body = document.getElementById('explorer-table-body');
+    if (!body) return;
+    const lang = (window.IDENarrative && window.IDENarrative.getLanguage()) || 'de';
+    const typeLabels = (window.IDELayouts && window.IDELayouts.TYPE_LABELS) || {};
+    const pillarLabels = (window.IDEData && window.IDEData.PILLAR_LABELS) || {};
+    const items = getFilteredItems();
+
+    const frag = document.createDocumentFragment();
+    items.forEach(function (it) {
+      const tr = document.createElement('tr');
+      tr.appendChild(cell('th', it.title, 'row'));
+      tr.appendChild(cell('td', it.year ? String(it.year) : '—'));
+      const t = typeLabels[it.type];
+      tr.appendChild(cell('td', t ? (t[lang] || t.de) : it.type));
+      const p = pillarLabels[it.pillar];
+      tr.appendChild(cell('td', p ? (p[lang] || it.pillar) : (it.pillar || '—')));
+      tr.appendChild(cell('td', it.creators && it.creators.length ? it.creators.join(', ') : '—'));
+      frag.appendChild(tr);
+    });
+    body.replaceChildren(frag);
+
+    const caption = document.getElementById('explorer-table-caption');
+    if (caption) {
+      const total = allItems.length;
+      caption.textContent = lang === 'de'
+        ? 'Zugängliche Ansicht der Visualisierung. ' + items.length + ' von ' + total
+          + ' Publikationen, gefiltert nach den aktiven Explorer-Einstellungen.'
+        : 'Accessible view of the visualization. ' + items.length + ' of ' + total
+          + ' publications, filtered by the active Explorer settings.';
+    }
+
+    if (explorerCanvas) {
+      explorerCanvas.setAttribute('aria-label', lang === 'de'
+        ? 'Interaktiver Explorer der IDE-Publikationen. Die Datentabelle unter der Visualisierung ist die zugängliche Ansicht.'
+        : 'Interactive explorer of the IDE publications. The data table below the visualization is the accessible view.');
+    }
   }
 
   // ─── Filters ──────────────────────────────────────
@@ -332,10 +439,12 @@
           maxSlider.value = minSlider.value;
         }
         if (yearLabel) yearLabel.textContent = `${activeFilters.yearMin} – ${activeFilters.yearMax}`;
+        syncYearAria(minSlider, maxSlider);
         if (isActive) applyFilters();
       };
       minSlider.addEventListener('input', updateYears);
       maxSlider.addEventListener('input', updateYears);
+      syncYearAria(minSlider, maxSlider);
     }
 
     document.querySelectorAll('.pillar-btn').forEach(btn => {
@@ -346,6 +455,22 @@
         if (isActive) applyFilters();
       });
     });
+  }
+
+  // The two native range inputs stay the year control (they are keyboard-
+  // operable and expose valuemin/max/now from their min/max/value); a bespoke
+  // two-thumb slider is not built. syncYearAria adds a readable aria-valuetext
+  // so a screen reader announces the bound, not just the raw number.
+  function syncYearAria(minSlider, maxSlider) {
+    const lang = (window.IDENarrative && window.IDENarrative.getLanguage()) || 'de';
+    if (minSlider) {
+      minSlider.setAttribute('aria-valuetext',
+        (lang === 'de' ? 'Von ' : 'From ') + minSlider.value);
+    }
+    if (maxSlider) {
+      maxSlider.setAttribute('aria-valuetext',
+        (lang === 'de' ? 'Bis ' : 'To ') + maxSlider.value);
+    }
   }
 
   function setupLayoutButtons() {
@@ -493,6 +618,7 @@
     if (minSlider) minSlider.value = String(activeFilters.yearMin);
     if (maxSlider) maxSlider.value = String(activeFilters.yearMax);
     if (yearLabel) yearLabel.textContent = activeFilters.yearMin + ' – ' + activeFilters.yearMax;
+    syncYearAria(minSlider, maxSlider);
 
     updateChips();
   }
@@ -574,11 +700,12 @@
       linkEl.style.display = 'none';
     }
 
-    panel.classList.remove('hidden');
-    panel.classList.add('visible');
-    panel.focus();
+    openDialog(panel);
 
     selectedItemId = item.id;
+    // writeHash pushes a history entry only outside a restore; track it so
+    // Escape/close only steps history back when there is an entry to pop.
+    itemPushed = !restoring;
     writeHash(true);
   }
 
@@ -627,13 +754,12 @@
 
     document.getElementById('detail-link').style.display = 'none';
 
-    panel.classList.remove('hidden');
-    panel.classList.add('visible');
-    panel.focus();
+    openDialog(panel);
   }
 
   function hideDetail() {
     hideDetailUi();
+    itemPushed = false;
     if (selectedItemId) {
       selectedItemId = null;
       writeHash(false);
@@ -641,11 +767,70 @@
   }
 
   function hideDetailUi() {
+    itemPushed = false;
     const panel = document.getElementById('detail-panel');
     if (panel) {
       panel.classList.remove('visible');
       panel.classList.add('hidden');
+      if (dialogKeyHandler) {
+        panel.removeEventListener('keydown', dialogKeyHandler);
+        dialogKeyHandler = null;
+      }
     }
+    returnFocus();
+  }
+
+  // ─── Dialog behaviour (role="dialog", focus trap, focus return) ───
+  // The detail panel is a modal dialog. Opening moves focus into it and traps
+  // Tab; closing returns focus to the element that opened it (or the canvas).
+  // Escape mirrors the Back button: with an item selected it steps history back
+  // (ADR-008 pushState), so a popstate closes and restores; a person detail has
+  // no history entry, so Escape closes it directly.
+  function openDialog(panel) {
+    const alreadyOpen = panel.classList.contains('visible');
+    if (!alreadyOpen) dialogTrigger = document.activeElement;
+    panel.classList.remove('hidden');
+    panel.classList.add('visible');
+    const title = document.getElementById('detail-title');
+    if (title) { title.setAttribute('tabindex', '-1'); title.focus(); }
+    else panel.focus();
+    if (!alreadyOpen) {
+      dialogKeyHandler = function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); closeDialogRequested(); return; }
+        if (e.key !== 'Tab') return;
+        const f = dialogFocusables(panel);
+        if (f.length === 0) { e.preventDefault(); return; }
+        const first = f[0], last = f[f.length - 1];
+        const el = document.activeElement;
+        if (e.shiftKey) {
+          if (el === first || !panel.contains(el)) { e.preventDefault(); last.focus(); }
+        } else {
+          if (el === last || !panel.contains(el)) { e.preventDefault(); first.focus(); }
+        }
+      };
+      panel.addEventListener('keydown', dialogKeyHandler);
+    }
+  }
+
+  function closeDialogRequested() {
+    // Escape mirrors Back only when the open item actually pushed a history
+    // entry; on a fresh deep link no entry was pushed, so close in place instead
+    // of stepping history back out of the page.
+    if (selectedItemId && itemPushed) history.back();
+    else hideDetail();
+  }
+
+  function dialogFocusables(panel) {
+    const sel = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.prototype.slice.call(panel.querySelectorAll(sel))
+      .filter(function (el) { return el.offsetParent !== null; });
+  }
+
+  function returnFocus() {
+    const el = dialogTrigger;
+    dialogTrigger = null;
+    if (el && typeof el.focus === 'function' && document.contains(el)) el.focus();
+    else if (explorerCanvas) explorerCanvas.focus();
   }
 
   // ─── Mouse Events ─────────────────────────────────
@@ -668,6 +853,7 @@
           hideTooltip();
           explorerCanvas.style.cursor = 'default';
         }
+        scheduleExplorerRender(); // ego-network highlight needs a redraw
       } else if (m) {
         updateTooltipPosition(e);
       }
@@ -687,6 +873,7 @@
         hideTooltip();
         explorerCanvas.style.cursor = 'default';
       }
+      scheduleExplorerRender(); // hover radius boost animates in
     } else if (found) {
       updateTooltipPosition(e);
     }
@@ -700,6 +887,7 @@
     hoveredPerson = null;
     hideTooltip();
     if (explorerCanvas) explorerCanvas.style.cursor = 'default';
+    scheduleExplorerRender();
   }
 
   function onClick() {

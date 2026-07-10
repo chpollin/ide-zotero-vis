@@ -36,6 +36,10 @@
   let personLayoutReady = false;
   let hoveredPerson = null;
 
+  // Render-loop handle. null means the loop is paused (converged or tab hidden);
+  // any state change wakes it through scheduleRender (render discipline, M8).
+  let rafId = null;
+
   // ─── Constants ────────────────────────────────────────
   const PARTICLE_STAGGER = 12;
   const HOVER_RADIUS_BOOST = 3;
@@ -85,7 +89,7 @@
     // Preload map topology in background
     window.IDECanvasUtils.loadMapTopology();
 
-    requestAnimationFrame(render);
+    scheduleRender();
 
     canvas.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mouseleave', onMouseLeave);
@@ -99,9 +103,21 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(onResize, 200);
     });
+
+    // Pause the loop when the tab is hidden, resume it when it returns.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      } else {
+        scheduleRender();
+      }
+    });
   }
 
   function resize() {
+    // Re-read devicePixelRatio on every sizing pass so a move to a display with
+    // a different DPR re-scales the canvas instead of keeping the init value.
+    dpr = window.devicePixelRatio || 1;
     const rect = canvas.parentElement.getBoundingClientRect();
     width = rect.width;
     height = rect.height;
@@ -121,7 +137,17 @@
   }
 
   // ─── Render Loop ──────────────────────────────────────
+  // The loop is self-suspending: after a frame it reschedules only while
+  // particles or person marks are still animating, and never while the tab is
+  // hidden. scheduleRender wakes it on any layout, filter, hover, or progress
+  // change.
+  function scheduleRender() {
+    if (rafId === null && !document.hidden) rafId = requestAnimationFrame(render);
+  }
+
   function render() {
+    rafId = null;
+    if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
     const now = performance.now();
 
@@ -141,7 +167,7 @@
     // around their authors and read as a background layer under the person graph;
     // in the streamgraph step they settle into their (year, band) grain slots
     // under the translucent area.
-    window.IDECanvasUtils.lerpParticles(particles, now, { threshold: 0.5 });
+    let active = window.IDECanvasUtils.lerpParticles(particles, now, { threshold: 0.5 });
     window.IDECanvasUtils.drawParticles(ctx, particles);
 
     // Streamgraph: translucent stacked area over the grains, so the aggregate
@@ -153,7 +179,8 @@
     // Person graph overlay (network step): edges then nodes then labels, each
     // line connecting two visible person marks.
     if (currentLayout === 'network' && personLayoutReady) {
-      window.IDECanvasUtils.lerpParticles(personMarks, now, { threshold: 0.5 });
+      const personActive = window.IDECanvasUtils.lerpParticles(personMarks, now, { threshold: 0.5 });
+      active = active || personActive;
       const hoverId = hoveredPerson ? hoveredPerson.id : null;
       window.IDEGraph.drawEdges(ctx, personEdges, personMarkMap, hoverId);
       window.IDEGraph.drawNodes(ctx, personMarks, hoverId, personAdjacency);
@@ -163,7 +190,10 @@
       }
     }
 
-    requestAnimationFrame(render);
+    // Idle once nothing animates: leave the last frame on the canvas and stop
+    // scheduling. Hidden tabs stop too; the visibilitychange handler resumes.
+    if (document.hidden) return;
+    if (active) rafId = requestAnimationFrame(render);
   }
 
 
@@ -274,6 +304,7 @@
     drawAnnotations(layoutName, layoutResult);
 
     if (layoutName === 'genesis') updateGenesisYearLabel();
+    scheduleRender();
   }
 
   // ─── Genesis Growth ───────────────────────────────
@@ -346,6 +377,7 @@
     genesisProgress = Math.max(0, Math.min(1, progress));
     if (!reducedMotion) applyGenesisReveal();
     updateGenesisYearLabel();
+    scheduleRender();
   }
 
   function updateGenesisYearLabel() {
@@ -386,6 +418,7 @@
     if (currentLayout !== 'streamgraph') return;
     streamProgress = Math.max(0, Math.min(1, progress));
     if (!reducedMotion) applyStreamReveal();
+    scheduleRender();
   }
 
   function drawStreamAreas() {
@@ -688,6 +721,7 @@
           hideTooltip();
           canvas.style.cursor = 'default';
         }
+        scheduleRender(); // ego-network highlight needs a redraw
       } else if (m) {
         updateTooltipPosition(e);
       }
@@ -709,6 +743,7 @@
         hideTooltip();
         canvas.style.cursor = 'default';
       }
+      scheduleRender(); // hover radius boost animates in
     } else if (found) {
       updateTooltipPosition(e);
     }
@@ -722,6 +757,7 @@
     hoveredPerson = null;
     hideTooltip();
     canvas.style.cursor = 'default';
+    scheduleRender();
   }
 
   function onClick() {
@@ -802,6 +838,7 @@
           p.baseRadius = p.data.radius * 0.4;
         }
       });
+      scheduleRender();
       return;
     }
     particles.forEach(function (p) {
@@ -826,6 +863,7 @@
         p.baseRadius = p.data.radius * 0.5;
       }
     });
+    scheduleRender();
   }
 
   function resetPillarFilter() {

@@ -8,6 +8,7 @@
 <meta property="og:title" content="IDE · Eine Datengeschichte" />
 <meta property="og:description" content="Scrollytelling Data Story des Instituts für Digitale Edition (2008–2024)" />
 <meta property="og:type" content="website" />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -295,8 +296,10 @@
             <span class="lang-en">Period:</span>
             <span id="year-label">2008 – 2024</span>
           </label>
-          <input type="range" id="year-min" min="2008" max="2024" value="2008" aria-label="Start year" />
-          <input type="range" id="year-max" min="2008" max="2024" value="2024" aria-label="End year" />
+          <input type="range" id="year-min" min="2008" max="2024" value="2008"
+                 aria-label="Startjahr" aria-describedby="year-label" />
+          <input type="range" id="year-max" min="2008" max="2024" value="2024"
+                 aria-label="Endjahr" aria-describedby="year-label" />
         </div>
         <div id="pillar-filter">
           <button class="pillar-btn active" data-pillar="all" aria-label="Alle Sammlungen anzeigen">
@@ -312,10 +315,38 @@
       <div id="explorer-chips" aria-live="polite"></div>
     </div>
     <div id="explorer-main">
-      <canvas id="explorer-canvas" role="img" aria-label="Interaktiver Explorer der IDE-Publikationen"></canvas>
+      <canvas id="explorer-canvas" role="img" tabindex="-1"
+              aria-label="Interaktiver Explorer der IDE-Publikationen. Die Datentabelle unter der Visualisierung ist die zugängliche Ansicht."></canvas>
       <div id="explorer-tooltip"></div>
     </div>
-    <div id="detail-panel" class="hidden" tabindex="-1">
+
+    <!-- Non-canvas data alternative: an accessible table rendered from the same
+         items, reflecting the active filters. Collapsed by default. -->
+    <details id="explorer-table">
+      <summary>
+        <span class="lang-de">Datentabelle (zugängliche Ansicht)</span>
+        <span class="lang-en">Data table (accessible view)</span>
+      </summary>
+      <div class="explorer-table-scroll" tabindex="0" role="region"
+           aria-label="Datentabelle der gefilterten Publikationen">
+        <table>
+          <caption id="explorer-table-caption"></caption>
+          <thead>
+            <tr>
+              <th scope="col"><span class="lang-de">Titel</span><span class="lang-en">Title</span></th>
+              <th scope="col"><span class="lang-de">Jahr</span><span class="lang-en">Year</span></th>
+              <th scope="col"><span class="lang-de">Typ</span><span class="lang-en">Type</span></th>
+              <th scope="col"><span class="lang-de">Säule</span><span class="lang-en">Pillar</span></th>
+              <th scope="col"><span class="lang-de">Beteiligte</span><span class="lang-en">Contributors</span></th>
+            </tr>
+          </thead>
+          <tbody id="explorer-table-body"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <div id="detail-panel" class="hidden" tabindex="-1"
+         role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <button id="detail-close" aria-label="Close">&times;</button>
       <h3 id="detail-title"></h3>
       <div id="detail-meta"></div>

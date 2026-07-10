@@ -19,11 +19,22 @@
 
   // ─── Lerp Pass ──────────────────────────────────────
 
+  // Returns true if any particle still moved this frame, so the caller's render
+  // loop can pause once every particle has converged (render discipline, M8).
   function lerpParticles(particles, now, opts) {
     const speed = (opts && opts.lerpSpeed) || LERP_SPEED;
     const opSpeed = (opts && opts.opacitySpeed) || OPACITY_SPEED;
     const rSpeed = (opts && opts.radiusSpeed) || RADIUS_SPEED;
-    const threshold = opts && opts.threshold !== undefined ? opts.threshold : LERP_THRESHOLD;
+    // Convergence epsilon. A threshold-0 caller (the Explorer) would otherwise
+    // lerp asymptotically forever and never let the loop idle; treat a particle
+    // within eps of its target as settled and snap it. A truthy threshold keeps
+    // its own snap distance; threshold 0 falls back to the default eps.
+    let eps;
+    if (opts && opts.convergeEps !== undefined) eps = opts.convergeEps;
+    else if (opts && opts.threshold) eps = opts.threshold;
+    else eps = LERP_THRESHOLD;
+
+    let active = false;
 
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
@@ -31,21 +42,23 @@
       if (p.targetOpacity > 0 && p.opacity < 0.01 && p.startTime === 0) {
         p.startTime = now;
       }
-      if (p.startTime > 0 && now - p.startTime < p.delay) continue;
+      if (p.startTime > 0 && now - p.startTime < p.delay) { active = true; continue; }
 
       const dx = p.targetX - p.x;
       const dy = p.targetY - p.y;
-      if (threshold > 0 && Math.abs(dx) <= threshold && Math.abs(dy) <= threshold) {
+      if (Math.abs(dx) <= eps && Math.abs(dy) <= eps) {
         p.x = p.targetX;
         p.y = p.targetY;
       } else {
         p.x += dx * speed;
         p.y += dy * speed;
+        active = true;
       }
 
       const dOp = p.targetOpacity - p.opacity;
       if (Math.abs(dOp) > 0.01) {
         p.opacity += dOp * opSpeed;
+        active = true;
       } else {
         p.opacity = p.targetOpacity;
       }
@@ -53,8 +66,10 @@
       const dR = p.baseRadius - p.radius;
       if (Math.abs(dR) > 0.1) {
         p.radius += dR * rSpeed;
+        active = true;
       }
     }
+    return active;
   }
 
   // ─── Shape Drawing Helpers ─────────────────────────

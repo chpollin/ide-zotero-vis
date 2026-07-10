@@ -66,7 +66,9 @@ Above 768px, the side-by-side layout holds (25% text panel, 75% sticky visualiza
 
 ## Accessibility
 
-`:focus-visible` outlines on all interactive elements; `role="img"` and `aria-label` on canvas elements; `aria-label` on range inputs and pillar buttons; focus management on the detail panel; bilingual `<html lang="de|en">` with CSS-driven language visibility; animations disabled under `prefers-reduced-motion: reduce`. Further accessibility work (a real dialog for the detail panel, a non-canvas data alternative) is tracked in [specification](specification.md).
+`:focus-visible` outlines on all interactive elements; `role="img"` and `aria-label` on canvas elements; `aria-label` and `aria-valuetext` on the year range inputs, `aria-label` on pillar buttons; bilingual `<html lang="de|en">` with CSS-driven language visibility; animations disabled under `prefers-reduced-motion: reduce`.
+
+The Explorer detail panel is a modal dialog with a focus trap, focus return, and Escape-as-Back (M8, ADR-009 in [specification](specification.md)). A collapsible data table under the Explorer canvas gives a non-canvas alternative to the visualization, rendered from the same items and mirroring the active filters, styled in the mono-uppercase label language with a sticky off-white header row and hairline row borders. It carries a caption naming it the accessible view, `scope="col"` column headers, and a `scope="row"` title per row.
 
 ## Related
 

@@ -23,7 +23,7 @@ This document consolidates what the Data Story is meant to do, why it is built t
 - FR-03: After the scroll sequence, the story hands off to an interactive Explorer with free layout switching, free-text search over titles and creators, year, pillar, type, and person filters, a detail panel per item, and URL-addressable state (`location.hash`) that restores layout, filters, search, and selection on load.
 - FR-04: The interface is bilingual (German default, English toggle), driven by CSS-based language visibility.
 - NFR-01: No build step. The site deploys by pushing static files to GitHub Pages. Acceptance: no `package.json`, no bundler, no transpilation step in the repository.
-- NFR-02: Baseline accessibility: focus-visible outlines on interactive elements, `role="img"` and `aria-label` on canvas elements, keyboard-reachable detail panel, `prefers-reduced-motion` respected.
+- NFR-02: Accessibility baseline: focus-visible outlines on interactive elements, `role="img"` and `aria-label` on canvas elements, the detail panel as a modal dialog (`role="dialog"`, `aria-modal`, focus trap, focus return, Escape to close), a non-canvas data-table alternative rendered from the same items, and `prefers-reduced-motion` respected. Acceptance: the dialog traps Tab and returns focus on close; the table exposes caption, column, and row headers and mirrors the active Explorer filters (ADR-009).
 
 ## Functional scope
 
@@ -45,7 +45,7 @@ Data basis. Same item set, independently filtered by year range, pillar, type, p
 
 Interaction. Layout buttons (cloud, timeline, clusters, network, map), a debounced diacritic-insensitive search field over titles and creator names, a type facet over the four shape categories, year sliders, pillar buttons, a person filter set by clicking a person node in the network layout (shown as a removable chip), and click-to-detail. The full state serializes into `location.hash` (ADR-008), so a filtered, selected view survives reload via its URL; the detail panel offers a copy-link button for that deep link.
 
-Limits. The detail panel is a focusable side panel rather than a real dialog with focus trap; no non-canvas data alternative exists; render loops do not yet pause when idle (all M8).
+Robustness. The detail panel is a modal dialog with a focus trap and focus return, Escape closes it in step with the Back button, a collapsible non-canvas data table mirrors the active filters as the accessible view, and both render loops pause once particle motion converges and while the tab is hidden (M8, ADR-009). Further build-out of the geography view stays out of scope.
 
 ## Decisions
 
@@ -129,6 +129,16 @@ Rationale. The hash needs no server cooperation on GitHub Pages and keeps deep l
 
 Effect. A filtered, selected Explorer state survives reload via its URL (M7 exit condition). Item detail links render only when `item.url` exists, since the private Zotero group has no public item page; a copy-link button in the detail panel copies the hash deep link instead. Clicking a person node in the Explorer network sets the person filter and shows a removable chip; typing a name into the search reaches the same items through creator matching.
 
+### ADR-009 Scripted modal dialog and render-loop discipline
+
+Context. M8 required the Explorer detail panel to become a real dialog (Escape, focus trap, focus return) that stays consistent with the M7 URL state, where opening an item pushes a history entry so Back closes the panel (ADR-008). The web guideline prefers the native `<dialog>` with `showModal()` for its built-in focus trap and backdrop. M8 also required both `requestAnimationFrame` loops to stop while nothing animates and while the tab is hidden, but the Explorer loop lerps with a zero snap threshold and so approaches its target asymptotically and never reports itself settled.
+
+Decision. Keep the panel as a scripted `role="dialog"` element with `aria-modal="true"`, `aria-labelledby` on its title, a keydown focus trap, and focus return to the opening element or the canvas. Escape steps history back only when the open item pushed an entry and closes in place otherwise, so a fresh deep link stays on the page. Give the shared lerp pass a convergence epsilon that snaps a particle within a small distance of its target and returns whether any particle still moved, so each loop reschedules only while something animates and halts on `visibilitychange` to hidden. Re-read `devicePixelRatio` on every resize in both engines. Keep the two native range inputs as the year control rather than building a two-thumb slider, since the native inputs are already keyboard-operable and expose their value range.
+
+Rationale. The native `<dialog>` renders as a centred modal with its own backdrop and its own Escape handling, which would fight both the right-edge side-panel design and the ADR-008 pushState/popstate integration. A scripted dialog keeps the existing visual design and a single close path through the hash. The convergence epsilon is the smallest change that lets a threshold-zero loop reach a settled state, so idle and hidden pauses become detectable without reworking the interpolation. A bespoke two-thumb slider would add markup and pointer maths for an accessibility gain the native inputs already deliver.
+
+Effect. The panel exposes dialog semantics to assistive technology, traps Tab, returns focus on close, and closes on Escape as the Back button does. Both loops idle on convergence and while hidden, and wake on a new layout, filter, hover, scroll-progress update, resize, or return to visibility. A display change that alters `devicePixelRatio` re-scales the canvas. The deviation from the native-dialog default is recorded here per the web guideline's justification requirement.
+
 ## Static data pipeline (implemented 2026-07-10)
 
 Context. Until this change, `src/data.js` fetched the Zotero group library live on every visit, with a hardcoded API key (`API_KEY` constant) as the only means of reading the private group; `scripts/geocode.py` held the same key for its offline geocoding run. The group is private and returns HTTP 403 without a key (verified). The underlying dataset is frozen (last change 2024-05), so a live fetch bought no freshness. The live fetch also cost load time on every visit and made the project unforkable without first obtaining a working key.
@@ -139,7 +149,7 @@ Consequence. The key formerly hardcoded in `src/data.js` and `scripts/geocode.py
 
 Status. Implemented 2026-07-10. `src/data.js` fetches `data/items.json`; `scripts/build.py` is the only component that talks to the Zotero API and requires `ZOTERO_API_KEY`. See [data](data.md) and [architecture](architecture.md) for the current pipeline, and [journal](journal.md) for the migration.
 
-## Planned visualization redesign (decided, not implemented)
+## Visualization redesign (implemented 2026-07-10)
 
 ### 1. Narrative core
 
@@ -148,6 +158,8 @@ The genesis intro becomes a true temporal growth: items appear chronologically a
 The timeline view becomes strictly data-faithful, with x-position encoding the item's actual date. The current year-binning, in which items drift rightward within a bin, is dropped. Where item density requires it, a beeswarm arrangement replaces binning so items keep their true date while avoiding overlap.
 
 The network view is rebuilt, preferably as a person graph with authors as visible nodes and co-authorship as edges, rather than the current bipartite item-and-creator graph. This is contingent on checking the redesign against the real co-authorship data first, to confirm the resulting graph is legible and not a dense, uninformative mass.
+
+Status. Implemented across M2 (genesis growth), M3 (data-faithful timeline beeswarm), M4 (legibility check, ADR-007), and M5 (person graph shared by story and Explorer). See [narrative](narrative.md) and [architecture](architecture.md).
 
 ### 2. New aggregate view (implemented 2026-07-10)
 
@@ -159,7 +171,7 @@ Status. Implemented as the `aggregate` step (M6). It draws a zero-baseline stack
 
 Free-text search, type and person filters, URL-addressable filter state, a detail panel implemented as a proper dialog (Escape to close, focus trap), a screen-reader-accessible data alternative to the canvas views, and pausing the `requestAnimationFrame` loop once particle motion has converged or the tab is hidden (`visibilitychange`).
 
-Status. Search, the type and person facets, and the URL state are implemented (M7, ADR-008); detail links render only when the item carries a resolving URL, with a copy-link button for the hash deep link. The dialog semantics, the non-canvas data alternative, and the render-loop discipline remain open as M8 in [plan](plan.md).
+Status. Implemented. Search, the type and person facets, and the URL state landed with M7 (ADR-008); detail links render only when the item carries a resolving URL, with a copy-link button for the hash deep link. M8 (ADR-009) made the detail panel a modal dialog with a focus trap, focus return, and Escape-as-Back, added a collapsible non-canvas data table that mirrors the active filters, and paused both render loops on convergence and on a hidden tab, with a `devicePixelRatio` re-read on resize. The year control stays the two native range inputs with ARIA value text.
 
 ### 4. Explicitly excluded
 
@@ -169,7 +181,7 @@ Further build-out of the map/geography view is out of scope for this redesign.
 
 The redesign targets a distinctive UI and visual design. A like-for-like port of the current views would fall short of that goal.
 
-Status. Decided, not implemented. The current scrollytelling and Explorer behaviour is described as-is in [narrative](narrative.md) and [architecture](architecture.md).
+Status. Implemented across M0 to M8. The narrative core (§1), the aggregate view (§2), and the Explorer robustness work (§3) are all in the running site; the current scrollytelling and Explorer behaviour is described in [narrative](narrative.md) and [architecture](architecture.md).
 
 ## Related
 

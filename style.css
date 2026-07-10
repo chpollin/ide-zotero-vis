@@ -961,6 +961,86 @@ html[lang="en"] .lang-de {
   z-index: 100;
 }
 
+/* ---------- Accessible data table (non-canvas alternative) ---------- */
+#explorer-table {
+  margin-top: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+#explorer-table > summary {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-info);
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+}
+
+#explorer-table[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.explorer-table-scroll {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.explorer-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.explorer-table-scroll caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.72rem;
+  color: var(--text-info);
+  line-height: 1.5;
+}
+
+.explorer-table-scroll th,
+.explorer-table-scroll td {
+  text-align: left;
+  padding: 0.4rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.explorer-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-warm);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-info);
+  z-index: 1;
+}
+
+.explorer-table-scroll tbody th {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.explorer-table-scroll tbody td {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.explorer-table-scroll tbody td:last-child {
+  white-space: normal;
+}
+
 /* ---------- Detail Panel ---------- */
 #detail-panel {
   position: fixed;

@@ -24,6 +24,8 @@ The redesign is done when all of the following hold:
 3. The UI speaks the Editopia design language (monochrome chrome, Inter plus JetBrains Mono, hairline borders) while the data marks keep their categorical pillar colours (design adoption decision in [specification](specification.md); token values in [design](design.md)).
 4. The Explorer supports search, type and person filters, and URL-addressable state; the detail panel is a real dialog; a non-canvas data alternative exists; render loops pause when idle (specification §3).
 
+All four conditions now hold. The redesign is complete through M8; this plan stays as the record of the closed etappe.
+
 ## Phasen und Milestones
 
 | Phase | Milestones | Quality Gate |
@@ -145,7 +147,7 @@ Detail panel as a real dialog (Escape, focus trap, focus return), a non-canvas d
 | M5 — Network rebuild | completed | commit `6705326`; shared `window.IDEGraph` person graph for story and Explorer; deterministic lazy force layout, hover ego-network, greedy label placement; pillar filter hidden on the story network step, active in the Explorer; covered by `test/network.test.js` |
 | M6 — Streamgraph step | completed | commit `75a5e03`; `aggregate` step with a zero-baseline stacked area of pillar counts per year, particles morph into per-year grain slots (ADR-005), scroll-driven left-to-right build, pillar filter dims non-matching bands; covered by `test/streamgraph.test.js` |
 | M7 — Explorer search/filter/URL | completed | commit `1ea22ab`; diacritic-insensitive search over titles and creators, type facet with legend glyphs, person filter via network click with removable chip, full state in `location.hash` with restore on load (ADR-008), copy-link button in the detail panel |
-| M8 — A11y and render discipline | pending | |
+| M8 — A11y and render discipline | completed | commit `c3255bc`; detail panel as a modal dialog with focus trap, focus return, and Escape-as-Back (ADR-009); collapsible non-canvas data table mirroring the active filters; both rAF loops pause on convergence and on a hidden tab via a shared convergence epsilon; `devicePixelRatio` re-read on resize; year control kept as native range inputs with ARIA value text; inline SVG favicon removes the last console 404 |
 
 Legende: completed, in progress, pending.
 

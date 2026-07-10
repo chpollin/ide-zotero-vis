@@ -80,7 +80,11 @@ The SVG annotation layer (`#annotation-layer`) sits above the canvas with `point
 
 The base map (TopoJSON country borders, `world-atlas@2` from jsDelivr) renders once to an offscreen canvas, cached by a `width x height` key, and is redrawn only on resize (`invalidateMapCache()`).
 
-Canvas elements are scaled for `devicePixelRatio`; the offscreen base-map canvas renders at 1x. Transform is applied via `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`.
+Canvas elements are scaled for `devicePixelRatio`; the offscreen base-map canvas renders at 1x. Transform is applied via `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`. Both engines re-read `devicePixelRatio` on every resize, so a move to a display with a different pixel ratio re-scales the canvas instead of keeping the value read at init.
+
+### Render-loop discipline
+
+Both `requestAnimationFrame` loops (`particles.js#render`, `explorer.js#renderExplorer`) are self-suspending (ADR-009 in [specification](specification.md)). The shared `IDECanvasUtils.lerpParticles` snaps a particle to its target within a small convergence epsilon and returns whether any particle still moved that frame; a loop reschedules only while that flag is true and never while `document.hidden`. The epsilon is what lets the Explorer loop, which lerps with a zero snap threshold and would otherwise approach its target asymptotically forever, reach a settled state. A paused loop leaves its last frame on the canvas. A `scheduleRender` helper wakes the loop on any state change that alters the picture (layout switch, filter, hover, genesis or streamgraph scroll-progress update, resize) and on `visibilitychange` back to visible; a `visibilitychange` to hidden cancels the pending frame.
 
 ## Scroll mechanics
 
@@ -112,7 +116,11 @@ No backend, no server-side attack surface; the application is a static site. The
 
 ## Accessibility
 
-`:focus-visible` outlines on interactive elements; `role="img"` and `aria-label` on canvas elements; `aria-label` on range inputs and pillar filter buttons; `tabindex="-1"` with `focus()` management on the detail panel; `<html lang="de|en">` with CSS-based language visibility; `@media (prefers-reduced-motion: reduce)` disables animation. Known gaps (a real dialog with focus trap for the detail panel, a screen-reader data alternative to the canvas views) are tracked as milestone M8 in [specification](specification.md).
+`:focus-visible` outlines on interactive elements; `role="img"` and `aria-label` on canvas elements; `aria-label` on range inputs and pillar filter buttons; `<html lang="de|en">` with CSS-based language visibility; `@media (prefers-reduced-motion: reduce)` disables animation.
+
+The Explorer detail panel is a modal dialog (M8, ADR-009 in [specification](specification.md)): `role="dialog"`, `aria-modal="true"`, `aria-labelledby` on its title, a keydown focus trap over the panel's focusable elements, focus moved to the title on open and returned to the opening element or the canvas on close, and Escape wired to the ADR-008 history logic so it steps Back when the open item pushed an entry and closes in place on a fresh deep link.
+
+The non-canvas data alternative is a collapsible `<details>` table in the Explorer, rendered from the same items and rebuilt on every filter change so it mirrors what the canvas draws (the full set when unfiltered). It carries a caption stating it is the accessible view, `<th scope="col">` column headers, and a `<th scope="row">` title per row; the Explorer canvas `aria-label` names the table as the accessible view. The year range stays the two native range inputs, which are keyboard-operable and carry `aria-valuetext`; a two-thumb slider was judged not worth the extra markup (ADR-009).
 
 ## Repository structure
 
