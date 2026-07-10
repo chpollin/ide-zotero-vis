@@ -143,7 +143,7 @@ Detail panel as a real dialog (Escape, focus trap, focus return), a non-canvas d
 | M3 — Data-faithful timeline | completed | commit `52bddc2`; x encodes the true date via deterministic beeswarm, intro stats data-derived, covered by `test/timeline.test.js` |
 | M4 — Network data check | completed | commit `1660166`; ADR-007 chooses the person graph (creator cap 10, persons with >= 2 items, 65 nodes, one component); figures via `scripts/analyze_network.py` |
 | M5 — Network rebuild | completed | commit `6705326`; shared `window.IDEGraph` person graph for story and Explorer; deterministic lazy force layout, hover ego-network, greedy label placement; pillar filter hidden on the story network step, active in the Explorer; covered by `test/network.test.js` |
-| M6 — Streamgraph step | completed | commit `PENDING`; `aggregate` step with a zero-baseline stacked area of pillar counts per year, particles morph into per-year grain slots (ADR-005), scroll-driven left-to-right build, pillar filter dims non-matching bands; covered by `test/streamgraph.test.js` |
+| M6 — Streamgraph step | completed | commit `75a5e03`; `aggregate` step with a zero-baseline stacked area of pillar counts per year, particles morph into per-year grain slots (ADR-005), scroll-driven left-to-right build, pillar filter dims non-matching bands; covered by `test/streamgraph.test.js` |
 | M7 — Explorer search/filter/URL | pending | |
 | M8 — A11y and render discipline | pending | |
 
