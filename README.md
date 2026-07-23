@@ -93,3 +93,12 @@ Zotero Group Library **4712864** (IDE-intern). The site loads the pre-built `dat
 - **Bilingual**: German (default) with English toggle
 - **Responsive**: Desktop side-by-side + Mobile overlay
 - **No build step**: Deploys directly to GitHub Pages
+
+## Licence
+
+The code in this repository is released under the MIT Licence (see `LICENSE`).
+Documentation, knowledge documents, and other textual content are licensed under
+CC BY 4.0. Third-party research data is excluded from these terms; the bibliographic
+data derives from the Zotero library of the Institute for Digital Scholarly Editing
+(IDE) and remains with it. Vendored third-party libraries (D3.js, topojson-client,
+Scrollama.js) retain their own licences.
