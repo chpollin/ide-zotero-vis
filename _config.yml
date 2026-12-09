@@ -1,0 +1,9 @@
+# GitHub Pages builds from the root. Keep internal material out of the site.
+exclude:
+  - AGENTS.md
+  - CLAUDE.md
+  - CLAUDE.local.md
+  - knowledge/
+  - scripts/
+  - test/
+  - .vscode/
